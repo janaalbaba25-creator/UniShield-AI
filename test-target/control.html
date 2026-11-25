@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1b31">
+  <title>UniShield Security Test Lab</title>
+  <link rel="stylesheet" href="/control.css">
+  <script src="/control.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/"><span class="brand-mark">U</span><span>UniShield<small>SECURITY TEST LAB</small></span></a><span class="local-pill"><i></i> LOCAL ONLY</span></header>
+  <main>
+    <section class="hero">
+      <div><div class="eyebrow">CONTROLLED PASSIVE TEST TARGET</div><h1>Practice security assessments<br><em>with real HTTP responses.</em></h1><p>This isolated website runs on this device. Change a profile, inspect the returned headers and cookies, then submit its loopback URL to UniShield AI’s dedicated local test scanner.</p><div class="hero-actions"><a id="openTarget" class="button primary" href="#">Open active test website <span>↗</span></a><button id="copyTarget" class="button secondary" type="button">Copy HTTPS URL</button></div><div id="targetUrls" class="url-list"></div></div>
+      <div class="hero-card"><div class="orbit"><span class="orbit-core">✓</span><b>Isolated by design</b></div><p>Loopback binding · passive GET requests · no real accounts · no external targets</p><div class="mini-ports"><span><i class="green"></i>HTTP</span><span><i class="blue"></i>HTTPS</span></div></div>
+    </section>
+    <section class="section-head"><div><div class="eyebrow">TEST CONFIGURATION</div><h2>Choose a security profile</h2></div><span id="profileStatus" class="status-pill">Loading profile…</span></section>
+    <section class="profile-grid">
+      <button class="profile-card" data-profile="secure"><span class="profile-icon secure-icon">✓</span><span class="profile-title">Secure</span><span class="profile-copy">All supported headers and cookie flags. HTTP redirects to HTTPS.</span><span class="profile-chip">Baseline configuration</span></button>
+      <button class="profile-card" data-profile="misconfigured"><span class="profile-icon weak-icon">!</span><span class="profile-title">Misconfigured</span><span class="profile-copy">Missing headers and cookie flags. HTTP stays on HTTP.</span><span class="profile-chip">Intentional test weaknesses</span></button>
+      <button class="profile-card" data-profile="custom"><span class="profile-icon custom-icon">⚙</span><span class="profile-title">Custom</span><span class="profile-copy">Tune individual response headers, cookie flags, and redirect status.</span><span class="profile-chip">Your controlled setup</span></button>
+    </section>
+    <section class="config-grid">
+      <div class="panel"><div class="panel-title"><div><div class="eyebrow">RESPONSE HEADERS</div><h2>Security headers</h2></div><span class="panel-icon">01</span></div><div id="headerOptions" class="option-list"></div></div>
+      <div class="panel"><div class="panel-title"><div><div class="eyebrow">SESSION DEMO</div><h2>Cookie attributes</h2></div><span class="panel-icon">02</span></div><div id="cookieOptions" class="option-list"></div><label class="select-label" for="sameSite">SameSite value</label><select id="sameSite"><option value="">Omit attribute</option><option value="Lax">Lax</option><option value="Strict">Strict</option><option value="None">None</option></select></div>
+      <div class="panel redirect-panel"><div class="panel-title"><div><div class="eyebrow">TRANSPORT BEHAVIOR</div><h2>HTTP redirect</h2></div><span class="panel-icon">03</span></div><label class="toggle-row"><span><b>Redirect HTTP to HTTPS</b><small>Applies to normal site routes.</small></span><input id="redirectHttp" type="checkbox"><i class="switch"></i></label><label class="select-label" for="redirectStatus">Redirect response status</label><select id="redirectStatus"><option>301</option><option>302</option><option>303</option><option>307</option><option>308</option></select><p class="hint">Dedicated redirect-status scenarios are available below regardless of this setting.</p></div>
+    </section>
+    <section class="scenario-section"><div class="section-head"><div><div class="eyebrow">REAL TEST ROUTES</div><h2>Available scenarios</h2></div><span class="status-pill neutral">Actual server responses</span></div><div class="scenario-grid">
+      <a class="scenario" data-route="/scenario/headers"><span class="scenario-index">A1</span><b>Security headers</b><small>Inspect current profile response.</small><code>/scenario/headers</code></a>
+      <a class="scenario" data-route="/scenario/cookie"><span class="scenario-index">A2</span><b>Cookie attributes</b><small>One local-only demonstration cookie.</small><code>/scenario/cookie</code></a>
+      <a class="scenario" data-route="/scenario/tls"><span class="scenario-index">A3</span><b>TLS information</b><small>HTTPS protocol and active cipher.</small><code>/scenario/tls</code></a>
+      <a class="scenario" data-route="/scenario/redirect-loop"><span class="scenario-index">A4</span><b>Redirect loop</b><small>Safe local loop for scanner limits.</small><code>/scenario/redirect-loop</code></a>
+      <a class="scenario" data-route="/scenario/redirect-status/301"><span class="scenario-index">A5</span><b>Redirect status codes</b><small>Use 301, 302, 303, 307, or 308.</small><code>/scenario/redirect-status/{code}</code></a>
+      <a class="scenario" data-route="/login-demo"><span class="scenario-index">A6</span><b>Login demo</b><small>Static page; collects no credentials.</small><code>/login-demo</code></a>
+    </div></section>
+    <section class="panel active-config"><div class="panel-title"><div><div class="eyebrow">LIVE CONFIGURATION</div><h2>What the server will return</h2></div><span class="panel-icon">JSON</span></div><pre id="configJson">Loading…</pre><p class="hint">This is the server’s current in-memory configuration. Restarting the local target resets it to Secure.</p></section>
+    <footer><span>UniShield Security Test Lab</span><span>Loopback only · No billing · No deployment</span></footer>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>

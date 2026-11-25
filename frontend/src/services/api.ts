@@ -1,0 +1,6 @@
+import type {Scan} from '../types';
+const base=import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+export async function scanSite(target:string,authorizationConfirmed:boolean):Promise<Scan>{const r=await fetch(`${base}/api/scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,authorization_confirmed:authorizationConfirmed})});const data=await r.json();if(!r.ok)throw new Error(data.detail??'Assessment failed');return data;}
+export type LocalScenario='https_tls'|'headers'|'headers_missing'|'cookies_missing'|'cookies_secure'|'redirect_to_https'|'redirect_loop';
+export async function scanLocalFixture(scenario:LocalScenario):Promise<Scan>{const r=await fetch(`${base}/api/test-scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario})});const data=await r.json();if(!r.ok)throw new Error(data.detail??'Local fixture test failed');return data;}
+export async function scanLocalTestTarget(target:string):Promise<Scan>{const r=await fetch(`${base}/api/test-target-scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target})});const data=await r.json();if(!r.ok)throw new Error(data.detail??'Dedicated local test website assessment failed');return data;}

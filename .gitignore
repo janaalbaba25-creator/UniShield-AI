@@ -1,0 +1,53 @@
+node_modules/
+dist/
+frontend/dist/
+frontend/.env.local
+backend/.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.py[cod]
+.firebase/
+firebase-debug.log
+ui-debug.log
+ui-debug-*.log
+.dev-logs/
+.unishield-dev-processes.json
+
+# Local environment and secrets
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+**/*service-account*.json
+**/*service_account*.json
+**/*firebase-adminsdk*.json
+
+# Python environments and generated caches
+.venv/
+venv/
+**/__pycache__/
+**/.pytest_cache/
+
+# Generated application output and local runtime state
+build/
+*.db
+*.sqlite
+*.sqlite3
+*.tmp
+*.temp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local recovery snapshots
+.dev-backups/
+
+# TypeScript incremental build metadata
+*.tsbuildinfo
