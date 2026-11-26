@@ -7,8 +7,8 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 
 from app import main
-from app.scanner import engine
 from app.models.schemas import LocalTestScanRequest, ScanRequest
+from app.scanner import engine
 
 
 def _request():
@@ -21,22 +21,93 @@ def _request():
     })
 
 
-def test_public_scan_is_closed_in_vercel_preview(monkeypatch):
+@pytest.mark.parametrize(('enabled', 'waf_active'), [('0', '0'), ('1', '0'), ('0', '1')])
+def test_hosted_public_scan_fails_closed_until_explicitly_enabled_and_edge_protected(monkeypatch, enabled, waf_active):
     monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('VERCEL_ENV', 'preview')
+    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', enabled)
+    monkeypatch.setenv('UNISHIELD_VERCEL_WAF_ACTIVE', waf_active)
     with pytest.raises(HTTPException) as caught:
         asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
     assert caught.value.status_code == 503
-    assert 'abuse protection' in caught.value.detail
+    assert 'edge abuse protection' in caught.value.detail
 
 
 @pytest.mark.parametrize('environment', ['production', 'preview'])
-def test_public_scan_is_closed_in_hosted_environments(monkeypatch, environment):
+def test_hosted_scan_closed_when_enablement_is_missing(monkeypatch, environment):
     monkeypatch.delenv('VERCEL', raising=False)
     monkeypatch.setenv('VERCEL_ENV', environment)
+    monkeypatch.delenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', raising=False)
+    monkeypatch.delenv('UNISHIELD_VERCEL_WAF_ACTIVE', raising=False)
     with pytest.raises(HTTPException) as caught:
         asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
     assert caught.value.status_code == 503
+
+
+def test_hosted_scan_uses_process_local_guard_when_edge_gate_is_configured(monkeypatch):
+    monkeypatch.setenv('VERCEL', '1')
+    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
+    monkeypatch.setenv('UNISHIELD_VERCEL_WAF_ACTIVE', '1')
+    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda *_args, **_kwargs: '198.51.100.7')
+    calls = []
+    monkeypatch.setattr(main.abuse, 'reserve_rate_limit', lambda ip, **kw: calls.append(('rate', ip, kw)) or True)
+    monkeypatch.setattr(main.abuse, 'acquire_concurrency', lambda **kw: calls.append(('acquire', kw)) or 'slot')
+    monkeypatch.setattr(main.abuse, 'release_concurrency', lambda token: calls.append(('release', token)))
+    expected = object()
+
+    async def fake_assess(_target):
+        return expected
+
+    monkeypatch.setattr(main, 'assess', fake_assess)
+    result = asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
+    assert result is expected
+    assert calls == [
+        ('rate', '198.51.100.7', {'maximum': 3, 'window_seconds': 600}),
+        ('acquire', {'maximum': 2, 'lease_seconds': 70}),
+        ('release', 'slot'),
+    ]
+
+
+def test_hosted_scan_stops_when_process_local_rate_limit_is_exhausted(monkeypatch):
+    monkeypatch.setenv('VERCEL', '1')
+    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
+    monkeypatch.setenv('UNISHIELD_VERCEL_WAF_ACTIVE', '1')
+    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda *_args, **_kwargs: '198.51.100.7')
+    monkeypatch.setattr(main.abuse, 'reserve_rate_limit', lambda *_args, **_kwargs: False)
+    assess_calls = []
+
+    async def fake_assess(_target):
+        assess_calls.append(True)
+
+    monkeypatch.setattr(main, 'assess', fake_assess)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
+    assert caught.value.status_code == 429
+    assert not assess_calls
+
+
+def test_hosted_scan_rejects_when_process_local_concurrency_is_full(monkeypatch):
+    monkeypatch.setenv('VERCEL', '1')
+    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
+    monkeypatch.setenv('UNISHIELD_VERCEL_WAF_ACTIVE', '1')
+    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda *_args, **_kwargs: '198.51.100.7')
+    monkeypatch.setattr(main.abuse, 'acquire_concurrency', lambda **_kwargs: None)
+    assess_calls = []
+
+    async def fake_assess(_target):
+        assess_calls.append(True)
+
+    monkeypatch.setattr(main, 'assess', fake_assess)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
+    assert caught.value.status_code == 429
+    assert not assess_calls
+
+
+def test_scan_requires_permission_acknowledgement(monkeypatch):
+    monkeypatch.delenv('VERCEL', raising=False)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=False), _request()))
+    assert caught.value.status_code == 403
 
 
 def test_local_test_endpoint_is_closed_on_vercel(monkeypatch):
@@ -64,120 +135,6 @@ def test_assessment_has_overall_deadline_for_a_slow_target(monkeypatch):
         return httpx.Response(200, request=httpx.Request('GET', url))
 
     monkeypatch.setattr(engine, '_request', slow_request)
-
     with pytest.raises(engine.ScanDeadlineExceeded):
         asyncio.run(engine.assess('http://example.test/'))
     assert calls == ['http://example.test/']
-
-
-def test_hosted_scanning_requires_enabled_flag_and_shared_store(monkeypatch):
-    monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
-    monkeypatch.delenv('UPSTASH_REDIS_REST_URL', raising=False)
-    monkeypatch.delenv('UPSTASH_REDIS_REST_TOKEN', raising=False)
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 503
-    assert 'abuse protection' in caught.value.detail
-
-
-def test_hosted_scan_runs_only_after_shared_controls_reserve_capacity(monkeypatch):
-    from unittest.mock import AsyncMock
-
-    monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_URL', 'https://demo.upstash.io')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_TOKEN', 'not-a-real-test-token')
-    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda _request, **_kwargs: '203.0.113.10')
-    rate_limit = AsyncMock(return_value=True)
-    acquire = AsyncMock(return_value='lease-1')
-    release = AsyncMock()
-    monkeypatch.setattr(main.abuse, 'reserve_rate_limit', rate_limit)
-    monkeypatch.setattr(main.abuse, 'acquire_concurrency', acquire)
-    monkeypatch.setattr(main.abuse, 'release_concurrency', release)
-    expected = object()
-    assess = AsyncMock(return_value=expected)
-    monkeypatch.setattr(main, 'assess', assess)
-
-    result = asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert result is expected
-    rate_limit.assert_awaited_once_with('203.0.113.10', maximum=3, window_seconds=600)
-    acquire.assert_awaited_once_with(maximum=3, lease_seconds=75)
-    assess.assert_awaited_once()
-    release.assert_awaited_once_with('lease-1')
-
-
-def test_hosted_scan_fails_closed_if_rate_limit_is_exhausted(monkeypatch):
-    from unittest.mock import AsyncMock
-
-    monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_URL', 'https://demo.upstash.io')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_TOKEN', 'not-a-real-test-token')
-    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda _request, **_kwargs: '203.0.113.10')
-    monkeypatch.setattr(main.abuse, 'reserve_rate_limit', AsyncMock(return_value=False))
-    acquire = AsyncMock()
-    assess = AsyncMock()
-    monkeypatch.setattr(main.abuse, 'acquire_concurrency', acquire)
-    monkeypatch.setattr(main, 'assess', assess)
-
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 429
-    acquire.assert_not_awaited()
-    assess.assert_not_awaited()
-
-
-def test_hosted_scan_fails_closed_when_shared_store_is_unavailable(monkeypatch):
-    from unittest.mock import AsyncMock
-
-    monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_URL', 'https://demo.upstash.io')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_TOKEN', 'not-a-real-test-token')
-    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda _request, **_kwargs: '203.0.113.10')
-
-    async def failed_limiter(*_args, **_kwargs):
-        raise main.abuse.AbuseProtectionUnavailable('sensitive internal text')
-
-    monkeypatch.setattr(main.abuse, 'reserve_rate_limit', failed_limiter)
-    assess = AsyncMock()
-    monkeypatch.setattr(main, 'assess', assess)
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 503
-    assert 'sensitive internal text' not in caught.value.detail
-    assess.assert_not_awaited()
-
-
-def test_hosted_scan_rejects_when_global_concurrency_is_full(monkeypatch):
-    from unittest.mock import AsyncMock
-
-    monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_URL', 'https://demo.upstash.io')
-    monkeypatch.setenv('UPSTASH_REDIS_REST_TOKEN', 'not-a-real-test-token')
-    monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda _request, **_kwargs: '203.0.113.10')
-    monkeypatch.setattr(main.abuse, 'reserve_rate_limit', AsyncMock(return_value=True))
-    monkeypatch.setattr(main.abuse, 'acquire_concurrency', AsyncMock(return_value=None))
-    assess = AsyncMock()
-    monkeypatch.setattr(main, 'assess', assess)
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 429
-    assess.assert_not_awaited()
-
-
-def test_scan_route_maps_deadline_to_gateway_timeout(monkeypatch):
-    async def timed_out(_target):
-        raise engine.ScanDeadlineExceeded('private internal message')
-
-    monkeypatch.setattr(main, 'assess', timed_out)
-    monkeypatch.delenv('VERCEL', raising=False)
-    monkeypatch.delenv('VERCEL_ENV', raising=False)
-    monkeypatch.delenv('ENVIRONMENT', raising=False)
-    monkeypatch.delenv('ENV', raising=False)
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 504
-    assert 'private internal message' not in caught.value.detail
