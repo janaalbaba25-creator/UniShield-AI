@@ -14,6 +14,10 @@ from app.security.url_guard import UnsafeTarget, validate_target, validate_local
 
 HEADERS = ['Strict-Transport-Security','Content-Security-Policy','X-Content-Type-Options','X-Frame-Options','Referrer-Policy','Permissions-Policy']
 MAX_RESPONSE_BYTES = 1_000_000
+SCAN_DEADLINE_SECONDS = 55
+
+class ScanDeadlineExceeded(TimeoutError):
+    """A complete assessment exceeded its wall-clock budget."""
 
 class PinnedAsyncBackend(AsyncNetworkBackend):
     """Connect only to addresses captured by URL validation, never resolving at connect time."""
@@ -175,7 +179,7 @@ async def _request(url: str, *, local_test_ports: set[int] | None = None, fixtur
             current=destination
         raise UnsafeTarget('Too many redirects (maximum 4)')
 
-async def assess(url: str) -> ScanResponse:
+async def _assess(url: str) -> ScanResponse:
     normalized=validate_target(url)
     http_redirect='Not assessed: input was HTTPS.'
     if urlsplit(normalized).scheme=='http':
@@ -195,6 +199,14 @@ async def assess(url: str) -> ScanResponse:
     score=max(0,100-sum(deductions[f.severity] for f in findings))
     status='Strong' if score>=85 else 'Needs attention' if score>=60 else 'At risk'
     return ScanResponse(id=str(uuid4()),target=str(response.url),score=score,status=status,createdAt=datetime.now(timezone.utc),findings=findings)
+
+async def assess(url: str) -> ScanResponse:
+    """Run the whole public assessment under one deadline, including probes and TLS."""
+    try:
+        async with asyncio.timeout(SCAN_DEADLINE_SECONDS):
+            return await _assess(url)
+    except TimeoutError as exc:
+        raise ScanDeadlineExceeded('The assessment exceeded its time limit') from exc
 
 async def assess_local_test(scenario: str, http_port: int, https_port: int) -> ScanResponse:
     """Exercise the same scanner against the explicitly configured local fixture only."""
