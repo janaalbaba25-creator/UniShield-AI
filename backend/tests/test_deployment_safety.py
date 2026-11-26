@@ -21,32 +21,12 @@ def _request():
     })
 
 
-@pytest.mark.parametrize(('enabled', 'waf_active'), [('0', '0'), ('1', '0'), ('0', '1')])
-def test_hosted_public_scan_fails_closed_until_explicitly_enabled_and_edge_protected(monkeypatch, enabled, waf_active):
+def test_hosted_scan_uses_process_local_guard_without_upstash_or_runtime_flags(monkeypatch):
     monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', enabled)
-    monkeypatch.setenv('UNISHIELD_VERCEL_WAF_ACTIVE', waf_active)
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 503
-    assert 'edge abuse protection' in caught.value.detail
-
-
-@pytest.mark.parametrize('environment', ['production', 'preview'])
-def test_hosted_scan_closed_when_enablement_is_missing(monkeypatch, environment):
-    monkeypatch.delenv('VERCEL', raising=False)
-    monkeypatch.setenv('VERCEL_ENV', environment)
     monkeypatch.delenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', raising=False)
     monkeypatch.delenv('UNISHIELD_VERCEL_WAF_ACTIVE', raising=False)
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
-    assert caught.value.status_code == 503
-
-
-def test_hosted_scan_uses_process_local_guard_when_edge_gate_is_configured(monkeypatch):
-    monkeypatch.setenv('VERCEL', '1')
-    monkeypatch.setenv('UNISHIELD_PUBLIC_SCANNING_ENABLED', '1')
-    monkeypatch.setenv('UNISHIELD_VERCEL_WAF_ACTIVE', '1')
+    monkeypatch.delenv('UPSTASH_REDIS_REST_URL', raising=False)
+    monkeypatch.delenv('UPSTASH_REDIS_REST_TOKEN', raising=False)
     monkeypatch.setattr(main.abuse, 'client_ip_for_request', lambda *_args, **_kwargs: '198.51.100.7')
     calls = []
     monkeypatch.setattr(main.abuse, 'reserve_rate_limit', lambda ip, **kw: calls.append(('rate', ip, kw)) or True)

@@ -27,14 +27,6 @@ async def scan(body:ScanRequest,request:Request):
     if not body.authorization_confirmed:
         raise HTTPException(403,'Confirm that you own this website or have explicit permission to assess it.')
     hosted=_is_vercel_environment() or _is_production_environment()
-    if hosted and (
-        os.getenv('UNISHIELD_PUBLIC_SCANNING_ENABLED') != '1'
-        or os.getenv('UNISHIELD_VERCEL_WAF_ACTIVE') != '1'
-    ):
-        # Fail closed until the Vercel edge rule is published and explicitly
-        # acknowledged in deployment configuration. Client acknowledgement is
-        # not authentication and the local guard is not shared across instances.
-        raise HTTPException(503,'Public assessments are disabled until edge abuse protection is active.')
     try:
         client=abuse.client_ip_for_request(request,require_vercel_header=hosted)
     except abuse.AbuseProtectionUnavailable as exc:
