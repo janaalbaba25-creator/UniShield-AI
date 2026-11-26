@@ -118,3 +118,50 @@ def test_assessment_has_overall_deadline_for_a_slow_target(monkeypatch):
     with pytest.raises(engine.ScanDeadlineExceeded):
         asyncio.run(engine.assess('http://example.test/'))
     assert calls == ['http://example.test/']
+
+
+def test_scanner_uses_bounded_read_timeout_with_overall_deadline(monkeypatch):
+    captured = {}
+    request = httpx.Request('GET', 'https://example.test/')
+
+    class ResponseStream:
+        def __init__(self):
+            self.status_code = 200
+            self.headers = httpx.Headers({'content-type': 'text/html'})
+            self.request = request
+            self.extensions = {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def aiter_bytes(self):
+            yield b'<html>ok</html>'
+
+    class FakeClient:
+        def __init__(self, *, timeout, **_kwargs):
+            captured['timeout'] = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        def stream(self, *_args, **_kwargs):
+            return ResponseStream()
+
+    monkeypatch.setattr(engine, 'resolve_public_target', lambda value: (value, ('93.184.216.34',)))
+    monkeypatch.setattr(engine, 'PinnedAsyncTransport', lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(engine.httpx, 'AsyncClient', FakeClient)
+
+    response = asyncio.run(engine._request('https://example.test/'))
+
+    assert response.status_code == 200
+    assert captured['timeout'].connect == 5
+    assert captured['timeout'].read == 20
+    assert captured['timeout'].write == 5
+    assert captured['timeout'].pool == 3
+    assert engine.SCAN_DEADLINE_SECONDS == 55

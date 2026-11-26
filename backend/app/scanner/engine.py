@@ -15,6 +15,10 @@ from app.security.url_guard import UnsafeTarget, validate_target, validate_local
 HEADERS = ['Strict-Transport-Security','Content-Security-Policy','X-Content-Type-Options','X-Frame-Options','Referrer-Policy','Permissions-Policy']
 MAX_RESPONSE_BYTES = 1_000_000
 SCAN_DEADLINE_SECONDS = 55
+HTTP_CONNECT_TIMEOUT_SECONDS = 5
+HTTP_READ_TIMEOUT_SECONDS = 20
+HTTP_WRITE_TIMEOUT_SECONDS = 5
+HTTP_POOL_TIMEOUT_SECONDS = 3
 
 class ScanDeadlineExceeded(TimeoutError):
     """A complete assessment exceeded its wall-clock budget."""
@@ -154,7 +158,13 @@ async def _request(url: str, *, local_test_ports: set[int] | None = None, fixtur
     # Ask for an uncompressed response: this scanner needs headers and bounded
     # body bytes, not bandwidth optimization, and identity avoids CDN gzip
     # payloads that can fail HTTPX's streaming decoder before assessment.
-    async with httpx.AsyncClient(timeout=httpx.Timeout(6),follow_redirects=False,transport=transport,headers={'User-Agent':'UniShieldAI-PassiveAssessment/0.1','Accept-Encoding':'identity'}) as client:
+    request_timeout=httpx.Timeout(
+        connect=HTTP_CONNECT_TIMEOUT_SECONDS,
+        read=HTTP_READ_TIMEOUT_SECONDS,
+        write=HTTP_WRITE_TIMEOUT_SECONDS,
+        pool=HTTP_POOL_TIMEOUT_SECONDS,
+    )
+    async with httpx.AsyncClient(timeout=request_timeout,follow_redirects=False,transport=transport,headers={'User-Agent':'UniShieldAI-PassiveAssessment/0.1','Accept-Encoding':'identity'}) as client:
         for _ in range(5):
             if current in seen: raise UnsafeTarget('Redirect loop detected')
             seen.add(current)
