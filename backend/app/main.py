@@ -32,8 +32,11 @@ async def scan(body:ScanRequest,request:Request):
     except abuse.AbuseProtectionUnavailable as exc:
         log.warning('Assessment client address unavailable (%s)',type(exc).__name__)
         raise HTTPException(503,'Public assessments are temporarily unavailable.') from exc
-    if not abuse.reserve_rate_limit(client,maximum=3,window_seconds=600):
-        raise HTTPException(429,'Assessment limit reached. Try again later.')
+    # Keep the process-local fallback aligned with the deployed Vercel Firewall
+    # rule (3 requests per IP per 60 seconds) so it cannot impose a longer,
+    # duplicate cooldown on people sharing a public/NAT egress IP.
+    if not abuse.reserve_rate_limit(client,maximum=3,window_seconds=60):
+        raise HTTPException(429,'Assessment limit reached. Try again in 60 seconds.',headers={'Retry-After':'60'})
     lease=abuse.acquire_concurrency(maximum=2,lease_seconds=70)
     if lease is None:
         raise HTTPException(429,'Assessment capacity is busy. Try again shortly.')

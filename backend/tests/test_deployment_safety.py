@@ -41,7 +41,7 @@ def test_hosted_scan_uses_process_local_guard_without_upstash_or_runtime_flags(m
     result = asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
     assert result is expected
     assert calls == [
-        ('rate', '198.51.100.7', {'maximum': 3, 'window_seconds': 600}),
+        ('rate', '198.51.100.7', {'maximum': 3, 'window_seconds': 60}),
         ('acquire', {'maximum': 2, 'lease_seconds': 70}),
         ('release', 'slot'),
     ]
@@ -62,6 +62,7 @@ def test_hosted_scan_stops_when_process_local_rate_limit_is_exhausted(monkeypatc
     with pytest.raises(HTTPException) as caught:
         asyncio.run(main.scan(ScanRequest(target='https://example.test', authorization_confirmed=True), _request()))
     assert caught.value.status_code == 429
+    assert caught.value.headers == {'Retry-After': '60'}
     assert not assess_calls
 
 
