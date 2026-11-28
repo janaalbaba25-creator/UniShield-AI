@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { CustomProvider, getToken, initializeAppCheck, onTokenChanged, ReCaptchaV3Provider } from 'firebase/app-check';
+import { CustomProvider, getToken, initializeAppCheck, onTokenChanged, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
 
 const env = import.meta.env;
@@ -40,7 +40,7 @@ type FirebaseStatus = {
   appCheckInitialized: boolean;
   appCheckReady: boolean;
   appCheckError: string | null;
-  appCheckProvider: 'local-debug' | 'recaptcha-v3' | null;
+  appCheckProvider: 'local-debug' | 'recaptcha-enterprise' | 'recaptcha-v3' | null;
   appCheckTokenStatus: 'not-configured' | 'pending' | 'verified' | 'failed';
   appCheckTokenError: string | null;
   aiInferenceVerified: boolean;
@@ -50,7 +50,7 @@ type FirebaseStatus = {
 let appCheckInitialized = false;
 let appCheckReady = false;
 let appCheckError: string | null = null;
-let appCheckProvider: 'local-debug' | 'recaptcha-v3' | null = null;
+let appCheckProvider: 'local-debug' | 'recaptcha-enterprise' | 'recaptcha-v3' | null = null;
 let appCheckTokenStatus: 'not-configured' | 'pending' | 'verified' | 'failed' = 'not-configured';
 let appCheckTokenError: string | null = null;
 const statusListeners = new Set<() => void>();
@@ -94,26 +94,37 @@ function verifyAppCheckToken(instance: ReturnType<typeof initializeAppCheck>) {
   appCheckTokenStatus = 'pending';
   syncAppCheckStatus();
   notifyStatusChange();
-  onTokenChanged(instance, result => {
-    appCheckTokenStatus = result.token ? 'verified' : 'failed';
-    appCheckTokenError = result.token ? null : 'Firebase returned an empty App Check token.';
-    appCheckReady = Boolean(result.token);
+  const acceptToken = (token: string | undefined) => {
+    if (typeof token !== 'string' || token.trim().length === 0) {
+      appCheckTokenStatus = 'failed';
+      appCheckTokenError = 'Firebase returned an empty App Check token.';
+      appCheckReady = false;
+    } else {
+      appCheckTokenStatus = 'verified';
+      appCheckTokenError = null;
+      appCheckReady = true;
+    }
     syncAppCheckStatus();
     notifyStatusChange();
-  }, error => {
+  };
+  const rejectToken = (error: unknown) => {
     appCheckTokenStatus = 'failed';
     appCheckTokenError = safeErrorMessage(error);
     appCheckReady = false;
     syncAppCheckStatus();
     notifyStatusChange();
-  });
-  void getToken(instance).catch(error => {
-    appCheckTokenStatus = 'failed';
-    appCheckTokenError = safeErrorMessage(error);
-    appCheckReady = false;
-    syncAppCheckStatus();
-    notifyStatusChange();
-  });
+  };
+
+  // Keep the listener for token refreshes, but base initial readiness on the
+  // actual SDK request result. A listener callback is not a substitute for
+  // confirming the explicit token acquisition completed successfully.
+  onTokenChanged(instance, result => acceptToken(result.token), rejectToken);
+  // Use the SDK cache when a valid token already exists. Auto-refresh is
+  // enabled on the production provider, so forcing a new attestation on every
+  // page load would consume reCAPTCHA quota without improving readiness.
+  void getToken(instance)
+    .then(result => acceptToken(result.token))
+    .catch(rejectToken);
 }
 const localLoopbackHost = typeof window !== 'undefined'
   && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname);
@@ -132,6 +143,15 @@ if (app && typeof window !== 'undefined') {
       if (!initialized) throw new Error('Firebase App Check did not return an initialized instance.');
       appCheckInitialized = true;
       appCheckProvider = 'local-debug';
+      verifyAppCheckToken(initialized);
+    } else if (env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY) {
+      const initialized = initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY),
+        isTokenAutoRefreshEnabled: true,
+      });
+      if (!initialized) throw new Error('Firebase App Check did not return an initialized instance.');
+      appCheckInitialized = true;
+      appCheckProvider = 'recaptcha-enterprise';
       verifyAppCheckToken(initialized);
     } else if (env.VITE_RECAPTCHA_V3_SITE_KEY) {
       const initialized = initializeAppCheck(app, {
@@ -168,15 +188,36 @@ export function markFirebaseInferenceVerified(source: 'on_device' | 'in_cloud') 
   notifyStatusChange();
 }
 
-export function getFirebaseAI(): AI {
+export function getFirebaseAICloudReadinessError(): string | null {
+  if (appCheckTokenError) return `Firebase App Check token verification failed: ${appCheckTokenError}`;
+  if (!appCheckReady) {
+    if (appCheckInitialized) return 'Firebase App Check token exchange is still pending. Retry when diagnostics reports a returned token.';
+    return appCheckError
+      ? `Firebase App Check could not initialize: ${appCheckError}`
+      : 'Firebase AI is unavailable until App Check is initialized and returns a token.';
+  }
+  if (appCheckProvider === 'recaptcha-v3') {
+    return 'Firebase AI Logic on Web requires the reCAPTCHA Enterprise App Check provider; reCAPTCHA v3 is not accepted for this cloud path.';
+  }
+  if (appCheckProvider === 'local-debug' && !(import.meta.env.DEV && !import.meta.env.PROD && localLoopbackHost)) {
+    return 'The App Check debug provider is restricted to local loopback development.';
+  }
+  if (appCheckProvider !== 'recaptcha-enterprise' && appCheckProvider !== 'local-debug') {
+    return 'Firebase AI Logic requires a supported App Check provider for this environment.';
+  }
+  return null;
+}
+
+export function isFirebaseAICloudReady(): boolean {
+  return getFirebaseAICloudReadinessError() === null;
+}
+
+export function getFirebaseAI(requireVerifiedAppCheck = true): AI {
   if (appConfigError) throw new Error(appConfigError);
   if (!app) throw new Error('Firebase web app is not configured. Set the VITE_FIREBASE_* values in frontend/.env.local.');
-  if (!appCheckReady) {
-    if (appCheckTokenError) throw new Error(`Firebase App Check token verification failed: ${appCheckTokenError}`);
-    if (appCheckInitialized) throw new Error('Firebase App Check token verification is still pending. Retry after the status check completes.');
-    throw new Error(appCheckError
-      ? `Firebase App Check could not initialize: ${appCheckError}`
-      : 'Firebase AI is unavailable until App Check is initialized and verified for this environment.');
+  if (requireVerifiedAppCheck) {
+    const cloudReadinessError = getFirebaseAICloudReadinessError();
+    if (cloudReadinessError) throw new Error(cloudReadinessError);
   }
   return getAI(app, { backend: new GoogleAIBackend() });
 }

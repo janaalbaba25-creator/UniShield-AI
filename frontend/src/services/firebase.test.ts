@@ -36,9 +36,10 @@ function mockAppCheck() {
     _onError: (error: Error) => void,
   ) => vi.fn());
   const CustomProvider = vi.fn(function (options: unknown) { return { kind: 'custom', options }; });
+  const ReCaptchaEnterpriseProvider = vi.fn(function (siteKey: string) { return { kind: 'recaptcha-enterprise', siteKey }; });
   const ReCaptchaV3Provider = vi.fn(function (siteKey: string) { return { kind: 'recaptcha-v3', siteKey }; });
-  vi.doMock('firebase/app-check', () => ({ initializeAppCheck, getToken, onTokenChanged, CustomProvider, ReCaptchaV3Provider }));
-  return { initializeAppCheck, getToken, onTokenChanged, CustomProvider, ReCaptchaV3Provider };
+  vi.doMock('firebase/app-check', () => ({ initializeAppCheck, getToken, onTokenChanged, CustomProvider, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider }));
+  return { initializeAppCheck, getToken, onTokenChanged, CustomProvider, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider };
 }
 
 describe('Firebase web app initialization', () => {
@@ -135,7 +136,7 @@ describe('Firebase web app initialization', () => {
     expect(firebaseStatus.aiInferenceVerified).toBe(false);
   });
 
-  it('keeps the production reCAPTCHA path separate from the debug provider', async () => {
+  it('does not accept a reCAPTCHA v3 token for Firebase AI Logic cloud inference', async () => {
     stubFirebaseConfig();
     vi.stubEnv('VITE_RECAPTCHA_V3_SITE_KEY', 'test-site-key');
     vi.stubEnv('DEV', false);
@@ -143,7 +144,7 @@ describe('Firebase web app initialization', () => {
     stubBrowser('localhost');
     const mocks = mockAppCheck();
 
-    const { firebaseStatus } = await import('./firebase');
+    const { firebaseStatus, getFirebaseAI, isFirebaseAICloudReady, getFirebaseAICloudReadinessError } = await import('./firebase');
     const [, options] = mocks.initializeAppCheck.mock.calls[0];
     const onNext = mocks.onTokenChanged.mock.calls[0][1];
     onNext({ token: 'mock-app-check-token' });
@@ -155,6 +156,104 @@ describe('Firebase web app initialization', () => {
     expect((globalThis as typeof globalThis & { self: { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean } }).self.FIREBASE_APPCHECK_DEBUG_TOKEN).toBeUndefined();
     expect(firebaseStatus.appCheckReady).toBe(true);
     expect(firebaseStatus.appCheckProvider).toBe('recaptcha-v3');
+    expect(isFirebaseAICloudReady()).toBe(false);
+    expect(getFirebaseAICloudReadinessError()).toContain('reCAPTCHA Enterprise');
+    expect(() => getFirebaseAI()).toThrow('reCAPTCHA Enterprise');
+  });
+
+  it('prefers the official Firebase AI Logic web production provider when its site key is configured', async () => {
+    stubFirebaseConfig();
+    vi.stubEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY', 'test-enterprise-site-key');
+    vi.stubEnv('VITE_RECAPTCHA_V3_SITE_KEY', 'test-v3-site-key');
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    stubBrowser('localhost');
+    const mocks = mockAppCheck();
+
+    const { firebaseStatus, isFirebaseAICloudReady } = await import('./firebase');
+    const [, options] = mocks.initializeAppCheck.mock.calls[0];
+    const onNext = mocks.onTokenChanged.mock.calls[0][1];
+    onNext({ token: 'mock-app-check-token' });
+
+    expect(mocks.ReCaptchaEnterpriseProvider).toHaveBeenCalledWith('test-enterprise-site-key');
+    expect(mocks.ReCaptchaV3Provider).not.toHaveBeenCalled();
+    expect((options as { provider: { kind: string } }).provider.kind).toBe('recaptcha-enterprise');
+    expect(mocks.initializeAppCheck.mock.calls[0][0]).toBe(getApps()[0]);
+    expect(mocks.getToken).toHaveBeenCalledWith(mocks.initializeAppCheck.mock.results[0].value);
+    expect(firebaseStatus.appCheckProvider).toBe('recaptcha-enterprise');
+    expect(firebaseStatus.appCheckReady).toBe(true);
+    expect(isFirebaseAICloudReady()).toBe(true);
+  });
+
+  it('marks App Check ready from a successful explicit token request without depending on the listener callback', async () => {
+    stubFirebaseConfig();
+    vi.stubEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY', 'test-enterprise-site-key');
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    stubBrowser('unishield-ai-frontend-demo.vercel.app');
+    const mocks = mockAppCheck();
+    let resolveToken!: (value: { token: string }) => void;
+    mocks.getToken.mockReturnValue(new Promise(resolve => { resolveToken = resolve; }));
+
+    const { firebaseStatus } = await import('./firebase');
+    expect(firebaseStatus.appCheckInitialized).toBe(true);
+    expect(firebaseStatus.appCheckTokenStatus).toBe('pending');
+    expect(firebaseStatus.appCheckReady).toBe(false);
+
+    resolveToken({ token: 'actual-sdk-token-result' });
+    await vi.waitFor(() => expect(firebaseStatus.appCheckReady).toBe(true));
+    expect(firebaseStatus.appCheckTokenStatus).toBe('verified');
+    expect(firebaseStatus.appCheckTokenError).toBeNull();
+  });
+
+  it('does not mark App Check ready when the explicit token request returns an empty token', async () => {
+    stubFirebaseConfig();
+    vi.stubEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY', 'test-enterprise-site-key');
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    stubBrowser('unishield-ai-frontend-demo.vercel.app');
+    const mocks = mockAppCheck();
+    mocks.getToken.mockResolvedValue({ token: '' });
+
+    const { firebaseStatus } = await import('./firebase');
+    await vi.waitFor(() => expect(firebaseStatus.appCheckTokenStatus).toBe('failed'));
+    expect(mocks.getToken).toHaveBeenCalledWith(mocks.initializeAppCheck.mock.results[0].value);
+    expect(firebaseStatus.appCheckReady).toBe(false);
+    expect(firebaseStatus.appCheckTokenError).toContain('empty App Check token');
+  });
+
+  it('keeps production cloud inference blocked when the Enterprise token exchange fails', async () => {
+    stubFirebaseConfig();
+    vi.stubEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY', 'test-enterprise-site-key');
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    stubBrowser('unishield-ai-frontend-demo.vercel.app');
+    const mocks = mockAppCheck();
+    mocks.getToken.mockRejectedValue(new Error('appCheck/recaptcha-error: site key or hostname rejected'));
+
+    const { firebaseStatus, isFirebaseAICloudReady, getFirebaseAICloudReadinessError } = await import('./firebase');
+    await vi.waitFor(() => expect(firebaseStatus.appCheckTokenStatus).toBe('failed'));
+    expect(firebaseStatus.appCheckInitialized).toBe(true);
+    expect(firebaseStatus.appCheckProvider).toBe('recaptcha-enterprise');
+    expect(firebaseStatus.appCheckReady).toBe(false);
+    expect(isFirebaseAICloudReady()).toBe(false);
+    expect(getFirebaseAICloudReadinessError()).toContain('site key or hostname rejected');
+  });
+
+  it('allows Firebase AI client initialization for local-only inference without claiming App Check readiness', async () => {
+    stubFirebaseConfig();
+    vi.stubEnv('VITE_RECAPTCHA_V3_SITE_KEY', '');
+    vi.stubEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY', '');
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    stubBrowser('unishield-ai-frontend-demo.vercel.app');
+    mockAppCheck();
+
+    const { firebaseStatus, getFirebaseAI } = await import('./firebase');
+
+    expect(() => getFirebaseAI(false)).not.toThrow();
+    expect(firebaseStatus.appCheckReady).toBe(false);
+    expect(firebaseStatus.aiInferenceVerified).toBe(false);
   });
 
   it('does not claim App Check ready when initializeAppCheck throws', async () => {
@@ -183,11 +282,12 @@ describe('Firebase web app initialization', () => {
     stubBrowser('localhost');
     const mocks = mockAppCheck();
     const apiKeyError = new Error('API_KEY_INVALID: apiKey=AIzaEXAMPLESECRET1234567890123456789');
+    mocks.getToken.mockRejectedValue(apiKeyError);
 
     const { firebaseStatus, getFirebaseAI } = await import('./firebase');
 
-    const onError = mocks.onTokenChanged.mock.calls[0][2];
-    onError(apiKeyError);
+    await vi.waitFor(() => expect(firebaseStatus.appCheckTokenStatus).toBe('failed'));
+    expect(mocks.getToken).toHaveBeenCalledWith(mocks.initializeAppCheck.mock.results[0].value);
     expect(firebaseStatus.appCheckInitialized).toBe(true);
     expect(firebaseStatus.appCheckReady).toBe(false);
     expect(firebaseStatus.appCheckTokenError).toContain('API_KEY_INVALID');
