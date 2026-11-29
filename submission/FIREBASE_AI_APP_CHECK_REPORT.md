@@ -18,7 +18,7 @@ Updated only Vercel Production `VITE_FIREBASE_API_KEY` using the official app co
 - Production browser ran the App Check diagnostics; status displayed **token returned** using `recaptcha-enterprise`.
 - The real `ONLY_IN_CLOUD` Firebase AI Logic test returned a response and UI verified inference source **`CLOUD_ONLY`**. This also demonstrates that the Firebase AI request accepted the App Check path in that browser session.
 - AI Analyst generated a separate response about the live example.com scan, citing actual findings `HSTS header missing` and `Content Security Policy missing` with observed evidence `Strict-Transport-Security: not present` and `content-security-policy: not present`.
-- Firebase AI backend in source is `GoogleAIBackend`; configured model/version is not asserted here beyond source inspection. The real response proves cloud call functionality, not Nano 4 or free quota/charge status.
+- Firebase AI backend in source is `GoogleAIBackend`, and the source-selected model is `gemini-3.5-flash-lite`; the real response proves cloud call functionality. Firebase lists this model as not requiring billing and documents the Gemini Developer API free tier on Spark without a payment method ([model guide](https://firebase.google.com/docs/ai-logic/models), [pricing](https://firebase.google.com/docs/ai-logic/pricing)). The project's actual billing plan/usage ledger was not inspected. This does not prove Nano 4.
 
 ## Local model and hybrid
 
