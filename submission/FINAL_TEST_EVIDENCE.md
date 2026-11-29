@@ -263,3 +263,29 @@ No real App Check token, Firebase AI inference, public scanner request, or produ
 - No source code, Firebase/Vercel settings, keys, billing state, deployment, scanner controls, `main`, or backup tag were changed. No Gemini request or live scanner assessment was made. No new AI, App Check token, or current production availability claim is supported by this run.
 
 **Current blocker:** complete the Firebase CLI sign-in opened in the default browser, then run `firebase login <authorizationCode>` locally; do not send the code in chat. Also restore DNS/network access to Firebase, Google Cloud and the production hostnames before live verification. After authorization, inspect the existing Web app key resource read-only: active/deleted status, project association, browser referrers, and API allowlist (including `firebaseappcheck.googleapis.com` and `firebasevertexai.googleapis.com`); verify the required services are enabled. Do not rotate or loosen restrictions unless the inspection proves the need.
+## Latest production test evidence — 2026-11-30 00:48 Asia/Hebron
+
+**This section supersedes the prior “no live test” statement in this file.** Deployed source commit: `50bda3d637a5d1903b2a5efb18c1edc3052fac6b`.
+
+### Automated
+
+- Frontend `npm.cmd run test`: **38 passed / 38 total**, 3 test files.
+- Frontend `npm.cmd run typecheck`: **passed**.
+- Frontend `npm.cmd run build`: **passed**, Vite transformed 1,594 modules.
+- Backend `.venv\Scripts\python.exe -m pytest -q tests`: **78 passed**, 1 Starlette/httpx deprecation warning.
+- The first full backend attempt had one transient local fixture `httpx.ReadError` / WinError 10053. Its focused rerun passed; subsequent full suite passed 78/78. No test was skipped or changed.
+
+### Live production
+
+- Vercel frontend deployment `dpl_2x2XZAGKK1jr6KJS6u2CNZ5HkRrs`: **READY**, target Production; alias verified.
+- Public frontend GET: **200**. Backend `/health` GET: **200**.
+- Live production JS bundle comparison (in memory): Firebase API key, project ID, app ID, reCAPTCHA Enterprise site key and backend URL all matched; no localhost/127.0.0.1 API endpoint found. No values were printed.
+- Browser App Check diagnostic: token **returned** by `recaptcha-enterprise`.
+- Browser `ONLY_IN_CLOUD`: **passed**, actual response received, source `CLOUD_ONLY` verified by the UI.
+- AI Analyst answer: real cloud response grounded to scanner findings for HSTS and CSP and their observed `not present` evidence.
+- Live scanner: `https://example.com` returned a completed assessment, HTTP 200, score 75/100, six observed missing-header findings.
+- `ONLY_ON_DEVICE`: **not passed**; Chrome Prompt API reported downloadable, initialization timed out at 120 seconds with displayed download progress 53%. No local inference response or model identity was verified.
+
+### Scope / limitations
+
+No backend source, scanner settings, SSRF controls, Firebase settings, billing settings or Firebase Hosting changes were made. No separate live CORS preflight was issued; cross-origin production scan success is evidence that the browser-to-backend POST path worked. Vercel/Firebase billing plan state was not independently inspected. `lint` is not defined as a frontend package script.
