@@ -233,3 +233,10 @@ No real App Check token, Firebase AI inference, public scanner request, or produ
 - Root cause: production was stale at `b1eec6e31af6bde57cf1975315c883f039ef1673`, whose initializer did not read the configured Enterprise site-key variable and therefore never selected `ReCaptchaEnterpriseProvider`. The currently deployed bundle includes the fixed Enterprise-provider initialization path.
 - No test in this execution confirmed an App Check token, Firebase AI Logic request, Gemini response, on-device response, or hybrid fallback. The production UI was not interactable in the available browser session (Chrome was minimized and could not be restored), so do not treat the deployment/build result as proof of AI functionality.
 - No scanner request was repeated. No Firebase/Vercel settings, billing, Firebase Hosting, scanner protections, main, backup tag, or Git history were changed. No commit or push was made.
+
+## Git delivery — 2026-11-29
+
+- Reviewed and committed the tested worktree as `fbd62502540e57f91f5f24d2e43f19a92838b13e` (`Prepare UniShield AI for public demo`).
+- Normal push to `origin/vercel-deployment` succeeded. No force push was used.
+- `main` and `backup-before-hosting-changes` still resolve to `6c48373384ddf7d95ffd362aabb66b5390b2f16f`.
+- The Vercel production deployment was built from the same frontend source tree before the commit was created; the later source delta was only the unit-test fixture constructing a fake API-key-shaped string dynamically, which does not affect the production bundle.

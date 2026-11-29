@@ -245,3 +245,10 @@ This update records the latest local changes and supersedes earlier test counts 
 - Git branch remains `vercel-deployment`, HEAD `72d781d7bf977b33c51eb9f0be716a64e771c84b`; `main` remains at the protected backup commit. The deployment was created by Vercel CLI from the tested local frontend worktree; no commit or push was made. No billing, Firebase settings, scanner controls, or Firebase Hosting changes occurred.
 
 **Outcome:** the production App Check initialization code fix is deployed and the public frontend is reachable. The overall goal of a verified working AI Analyst is **not yet proven** until a real App Check token and a real Gemini response are observed in the published app.
+
+## Git delivery — 2026-11-29
+
+- Reviewed and committed the tested worktree as `fbd62502540e57f91f5f24d2e43f19a92838b13e` (`Prepare UniShield AI for public demo`).
+- Normal push to `origin/vercel-deployment` succeeded. No force push was used.
+- `main` and `backup-before-hosting-changes` still resolve to `6c48373384ddf7d95ffd362aabb66b5390b2f16f`.
+- The Vercel production deployment was built from the same frontend source tree before the commit was created; the later source delta was only the unit-test fixture constructing a fake API-key-shaped string dynamically, which does not affect the production bundle.
