@@ -1,5 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PRODUCTION_API_BASE, resolveApiBase } from '../config/apiBase';
 import { scanSite } from './api';
+
+describe('API base URL safety', () => {
+  it('keeps the local fallback in development only', () => {
+    expect(resolveApiBase(undefined, true)).toBe('http://localhost:8000');
+    expect(() => resolveApiBase(undefined, false)).toThrow('not configured for this production build');
+  });
+
+  it('normalizes an optional trailing slash on the production backend URL', () => {
+    expect(resolveApiBase(`${PRODUCTION_API_BASE}/`, false)).toBe(PRODUCTION_API_BASE);
+  });
+
+  it.each(['http://localhost:8000', 'http://127.0.0.1:18001', 'https://preview.example.vercel.app'])
+    ('rejects non-production endpoints in a production build: %s', value => {
+      expect(() => resolveApiBase(value, false)).toThrow('Production assessment API must use');
+    });
+});
 
 describe('scan API errors', () => {
   afterEach(() => vi.unstubAllGlobals());

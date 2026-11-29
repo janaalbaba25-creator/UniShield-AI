@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 import httpx
 import httpcore
+import certifi
 from httpcore._backends.anyio import AnyIOBackend
 from httpcore._backends.base import AsyncNetworkBackend, AsyncNetworkStream, SOCKET_OPTION
 from app.models.schemas import Finding, ScanResponse
@@ -52,7 +53,10 @@ class PinnedAsyncBackend(AsyncNetworkBackend):
 class PinnedAsyncTransport(httpx.AsyncHTTPTransport):
     def __init__(self,verify:bool,pinned:dict[tuple[str,int],tuple[str,...]],cafile:str|None=None):
         super().__init__(verify=verify,trust_env=False)
-        context=ssl.create_default_context(cafile=cafile) if verify else ssl._create_unverified_context()
+        # Match HTTPX's normal verified CA source for public requests. Python's
+        # platform OpenSSL paths can be empty or incomplete on developer hosts.
+        # Local test targets may supply their dedicated CA explicitly.
+        context=ssl.create_default_context(cafile=cafile or certifi.where()) if verify else ssl._create_unverified_context()
         self._pool=httpcore.AsyncConnectionPool(ssl_context=context,network_backend=PinnedAsyncBackend(pinned),max_connections=10,max_keepalive_connections=2,keepalive_expiry=2)
 
 async def _read_bounded_response(client: httpx.AsyncClient, url: str) -> httpx.Response:
@@ -85,7 +89,7 @@ def tls_evidence(url: str, addresses: tuple[str,...] | None = None, cafile: str 
     if p.scheme!='https': return 'Not assessed: target is HTTP only.', []
     host=p.hostname
     try:
-        ctx=ssl.create_default_context(cafile=cafile)
+        ctx=ssl.create_default_context(cafile=cafile or certifi.where())
         pinned_addresses=addresses or tuple(record[4][0] for record in socket.getaddrinfo(host,p.port or 443,type=socket.SOCK_STREAM))
         secured_connection=None
         last_error=None

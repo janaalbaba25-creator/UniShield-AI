@@ -1,52 +1,50 @@
-# Firebase AI Logic and App Check setup
+# Firebase AI Logic and App Check
 
-## Current local implementation
+## What the repository implements
 
-- Firebase project in `.firebaserc`: `unishield-ai`.
-- The registered Web App configuration is read from `frontend/.env.local` using `VITE_FIREBASE_*` variables. This file is ignored and must not be copied into reports or logs. The Firebase Web API key is public client configuration, not a service-account secret; still keep it out of reports.
-- Installed Firebase JS SDK: `12.19.0` (`firebase/ai`). The code uses `getAI`, `GoogleAIBackend`, `getGenerativeModel`, `InferenceMode.PREFER_ON_DEVICE`, `initializeDeviceModel`, and the response's `inferenceSource`.
-- The configured cloud model is `gemini-3.5-flash-lite` through the Gemini Developer API backend. No direct Gemini endpoint or server-side key is used.
-- Assessment explanations prefer local inference, then accept the actual source reported by Firebase. If local initialization fails, or a local generation call rejects, the code makes a separate cloud-only request and labels the fallback. Questions are cloud-only. Results are not described as local/cloud until a valid Firebase source and grounded response are returned.
-- AI prompts contain the current scan's findings and the user's question; finding IDs not present in that scan are rejected. Cloud inference sends those findings to Firebase.
-- The Settings page separates configuration, App Check token status, browser/model availability, and successful AI inference. An SDK import, an initialized provider, or a unit test does not mean a real request succeeded.
+- Firebase project: `unishield-ai` (`.firebaserc`). The existing Web App configuration is read from ignored `frontend/.env.local`; it was not changed by this work.
+- Firebase JS SDK is 12.19.0. `frontend/src/services/ai.ts` uses `getAI`, `GoogleAIBackend`, `getGenerativeModel`, `PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, `ONLY_IN_CLOUD`, `initializeDeviceModel()`, and Firebase's returned `inferenceSource`.
+- Cloud model: `gemini-3.5-flash-lite` through Firebase AI Logic's Gemini Developer API backend. No Gemini key or direct Google API request is in the frontend.
+- An assessment explanation prefers the local model when cloud App Check is ready; otherwise it uses `ONLY_ON_DEVICE`. If local initialization/generation fails and cloud is ready, a separately requested cloud-only call is made. Each result is labeled using the SDK response source, never from a UI toggle.
+- Cloud requests are blocked unless App Check has returned a token and the provider is reCAPTCHA Enterprise or a registered debug provider on local loopback development. A reCAPTCHA v3 token is explicitly rejected for the AI Logic cloud path.
+- AI prompts include only the active scan's findings. Responses that cite finding IDs outside that scan are rejected. AI guidance remains separate from scanner evidence.
 
-## App Check local development
+These statements describe the code path, not proof that Firebase credentials, provider configuration, quotas, or a real inference request work. No real inference was sent during this readiness task.
 
-For `localhost`/loopback Vite development only, the code sets `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` before `initializeAppCheck`. The SDK creates and stores a debug token in that browser profile. No fixed token or token environment variable is used by the app. The production path remains separate and needs the configured reCAPTCHA v3 site key.
+## Production App Check setup required
 
-Firebase requires a locally generated debug token to be registered manually:
+Firebase AI Logic web requests require App Check. The Firebase Console currently needs an attestation provider registered for the UniShield AI Web app. The frontend code supports the official reCAPTCHA Enterprise web provider for production.
 
-1. Run the app from a loopback origin and open the browser developer console.
-2. Firebase prints a new debug token there; keep it private and do not paste it into source files, tickets, reports, or this chat.
-3. In Firebase Console, open **Security > App Check > Apps**, select **UniShield AI Web**, open **Manage debug tokens**, and register that token.
-4. Reload the page. Settings should show that an App Check token was returned before AI requests are enabled.
+1. In Google Cloud Console, create a **web score-based reCAPTCHA Enterprise key** and allow only the actual deployed frontend hostnames. Do not add localhost to the production key.
+2. In Firebase Console, open **App Check > Apps**, select **UniShield AI Web**, and register/configure **reCAPTCHA Enterprise**. Review AI Logic enforcement status there without enabling or changing it as part of this code workflow.
+3. Add the public site key to the frontend build environment under `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`. For local development use `frontend/.env.local`; for Vercel configure it only through its environment UI. Never commit `.env.local`, debug tokens, service-account credentials, or private keys.
+4. Rebuild/restart the frontend so Vite reads the variable. In **AI Analyst > Inference diagnostics**, confirm the App Check token exchange. Then run the cloud-only diagnostic with an actual assessment and verify the returned source.
+5. Inspect Firebase AI Logic request metrics and App Check status. A client-side token being returned is not by itself proof that server enforcement is configured or that Gemini inference succeeds.
 
-The Firebase SDK can print the local debug token itself; this application does not log it. Firebase warns that debug tokens grant access from unverified devices and must be kept secret. See [Firebase App Check debug provider documentation](https://firebase.google.com/docs/app-check/web/debug-provider).
+The web key is a public site key; it is not a secret. However, the source code and this report deliberately do not contain its value. Follow Google's current quota/pricing terms for reCAPTCHA Enterprise and Gemini Developer API before enabling services. No billing, Console setting, or deployment change was made.
 
-## Diagnosing `API_KEY_INVALID` from `exchangeDebugToken`
+## Local debug provider
 
-The app now attempts an App Check token exchange and surfaces a sanitized result in **Settings & diagnostics**. It redacts API-key-shaped strings from displayed error messages and blocks Firebase AI client creation unless the exchange succeeds. This checks token exchange only; it does not call Gemini.
+On a local loopback Vite development origin only, the code sets `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` before App Check initialization and uses Firebase SDK debug-token handling. It does not contain a fixed token. Register the SDK-generated token in Firebase Console's App Check debug-token list for the correct Web App; keep it private. Do not use a debug provider in production.
 
-Firebase's official troubleshooting guidance for `API key not valid` says the key in the Firebase configuration may not exist or may not be set up for that app/project. In Google Cloud Console, use **APIs & Services > Credentials** to confirm that the key in the registered Firebase Web App configuration is the valid key for project `unishield-ai`. If the key is valid, confirm it is enabled and its API restrictions allow Firebase App Check (`firebaseappcheck.googleapis.com`) and Firebase AI Logic (`firebasevertexai.googleapis.com`) as applicable. Check the Firebase Web App configuration and project association; do not paste the key into diagnostics or logs. See [Firebase AI Logic error troubleshooting](https://firebase.google.com/docs/ai-logic/error-codes).
+This machine's past `exchangeDebugToken` response was `API_KEY_INVALID`; this task did not retry token exchange. The current Console view indicated **Register attestation providers**, so App Check is not verified as configured for production here.
 
-The source tree cannot change a disabled/mismatched API key or enable a Google API. No Console settings were changed. The current local files can be checked for project/app ID consistency, but that cannot prove Google's servers accept the key. Fully stop and restart Vite after any environment change; the startup script avoids rewriting `.env.local` and starts a fresh Vite process.
+## Hybrid Web limits
 
-## Provider, model, and billing
+Firebase's official Web hybrid guide requires Firebase AI Logic SDK 12.5.0+ and desktop Chrome 139+ for its on-device path. It uses Chrome's Prompt API. `LanguageModel` presence and `availability()` are diagnostics only; a real local result is verified only when Firebase returns a response with `inferenceSource === ON_DEVICE`. This Web integration does not reveal or prove that the model is specifically Gemini Nano 4 or a particular model version.
 
-For cloud fallback, select **Gemini Developer API** in Firebase AI Logic. Do not choose the Agent Platform/Vertex AI backend for this local Spark-only setup. Firebase documents a no-payment-method free tier for Gemini Developer API on Spark, with model-specific limits and quotas. The current `gemini-3.5-flash-lite` model is listed as not requiring billing. Quotas and model availability still apply; no request should be sent until App Check verifies successfully. See [Firebase AI Logic pricing](https://firebase.google.com/docs/ai-logic/pricing) and [supported models](https://firebase.google.com/docs/ai-logic/models).
+Official documentation:
 
-Firebase automatically enforces App Check for AI Logic as of November 2, 2026. A valid App Check token is required for cloud inference. Local inference uses Chrome's Prompt API and does not require a Gemini API call, but the current app gates Firebase AI use on a verified App Check token so cloud fallback cannot be attempted with an unverified setup. See [Firebase AI Logic App Check guidance](https://firebase.google.com/docs/ai-logic/app-check).
+- [Firebase AI Logic hybrid inference on Web](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started)
+- [Firebase AI Logic App Check](https://firebase.google.com/docs/ai-logic/app-check)
+- [App Check reCAPTCHA Enterprise provider for Web](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+- [Firebase AI Logic supported models](https://firebase.google.com/docs/ai-logic/models)
 
-## On-device support
+## Other Firebase status
 
-Firebase's web hybrid inference uses Chrome's Prompt API. Official support requires desktop Chrome 139 or later, API/model availability, a compatible local model, sufficient disk space, and any Chrome flags required by that installation. The model may download on first use. Browser version detection alone does not prove that the local model is ready. `initializeDeviceModel()` is invoked from the user's Analyst action; after a successful request, the actual `inferenceSource` determines the UI label. See [Firebase hybrid web setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) and [configuration options](https://firebase.google.com/docs/ai-logic/hybrid/web/configuration-options).
-
-## Not implemented
-
-- Firebase Authentication sign-in and user state.
-- Firestore assessment/report persistence. Firestore rules exist as a policy file but are not deployed by local setup.
-- Firebase Hosting deployment. `firebase.json` contains a Hosting target; no deployment was performed.
-- Live Gemini inference success has not been claimed unless the browser's AI response displays a Firebase-confirmed source. Mocked unit tests verify control flow only.
+- Firebase Authentication is not implemented.
+- Firestore assessment/report persistence is not implemented; the rules file is policy source only.
+- Firebase Hosting is not changed by the local scripts. No deployment was performed in this task.
 
 ## Local checks
 
@@ -56,4 +54,4 @@ npm --workspace frontend test -- --run
 npm --workspace frontend run build
 ```
 
-The local token-exchange status is visible in **Settings & diagnostics**. Test scanner scenarios from **New assessment** without sending a public-site scan. Do not click the AI Analyst action until Settings reports a verified App Check token and the Spark provider/model setup has been confirmed.
+Cloud inference remains blocked until Enterprise App Check is configured and a real request succeeds. On-device inference is independent of cloud App Check, but still requires supported Chrome, available model/runtime, a real scan, and a successful response whose source Firebase confirms.

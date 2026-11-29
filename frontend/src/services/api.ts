@@ -1,8 +1,16 @@
 import type { Scan } from '../types';
+import { resolveApiBase } from '../config/apiBase';
 
-const base = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+let base = '';
+let baseConfigurationError: string | null = null;
+try {
+  base = resolveApiBase(import.meta.env.VITE_API_URL, import.meta.env.DEV);
+} catch (error) {
+  baseConfigurationError = error instanceof Error ? error.message : 'Assessment API is not configured.';
+}
 
 async function postJson<T>(path: string, body: unknown, fallbackMessage: string): Promise<T> {
+  if (baseConfigurationError) throw new Error(baseConfigurationError);
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {

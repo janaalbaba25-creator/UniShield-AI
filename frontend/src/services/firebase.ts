@@ -37,6 +37,7 @@ type FirebaseStatus = {
   configured: boolean;
   firebaseAppInitialized: boolean;
   firebaseConfigError: string | null;
+  appCheckEnterpriseSiteKeyConfigured: boolean;
   appCheckInitialized: boolean;
   appCheckReady: boolean;
   appCheckError: string | null;
@@ -58,6 +59,7 @@ export const firebaseStatus: FirebaseStatus = {
   configured,
   firebaseAppInitialized: Boolean(app),
   firebaseConfigError: appConfigError,
+  appCheckEnterpriseSiteKeyConfigured: Boolean(env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY),
   appCheckInitialized,
   appCheckReady,
   appCheckError,
@@ -189,9 +191,16 @@ export function markFirebaseInferenceVerified(source: 'on_device' | 'in_cloud') 
 }
 
 export function getFirebaseAICloudReadinessError(): string | null {
+  if (!configured) return 'Firebase web app configuration is missing required VITE_FIREBASE_* values in this build.';
+  if (!app) return appConfigError
+    ? `Firebase web app initialization failed: ${appConfigError}`
+    : 'Firebase web app did not initialize.';
   if (appCheckTokenError) return `Firebase App Check token verification failed: ${appCheckTokenError}`;
   if (!appCheckReady) {
     if (appCheckInitialized) return 'Firebase App Check token exchange is still pending. Retry when diagnostics reports a returned token.';
+    if (!env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY && appCheckProvider === null) {
+      return 'Firebase App Check was not initialized: VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is missing from this build. Add the public site key to the frontend build environment and rebuild.';
+    }
     return appCheckError
       ? `Firebase App Check could not initialize: ${appCheckError}`
       : 'Firebase AI is unavailable until App Check is initialized and returns a token.';

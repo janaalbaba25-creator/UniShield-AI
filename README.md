@@ -9,8 +9,8 @@ UniShield AI is a local-first passive website security assessment tool. It inspe
 - Separate developer fixture endpoint bound to loopback and fixed scenarios; it does not accept arbitrary local URLs.
 - Separate [UniShield Security Test Lab](test-target/README.md) website with secure, misconfigured, and custom profiles. It runs on dynamic loopback HTTP/HTTPS ports and returns real headers, cookies, TLS, and redirects.
 - Session-only results and browser Print to PDF export. Authentication and Firestore persistence are not implemented.
-- Firebase AI Logic web hybrid code using Firebase JS SDK 12.19.0, Gemini Developer API backend, Chrome Prompt API, and actual `inferenceSource`. AI results are grounded against scanner finding IDs.
-- App Check reports a verified state only after an App Check token exchange succeeds. Firebase AI requests are blocked until that token is verified.
+- Firebase AI Logic web hybrid code using Firebase JS SDK 12.19.0, Gemini Developer API backend, Chrome Prompt API, and the response's `inferenceSource`. AI results are grounded against scanner finding IDs. Real inference is not claimed until a live response is received.
+- Production cloud AI requires a returned App Check token and the supported reCAPTCHA Enterprise provider. This code/configuration alone does not prove Console enforcement or a successful inference request.
 
 Firebase setup and live-service limitations are documented in [FIREBASE_SETUP.md](FIREBASE_SETUP.md). No Firebase Console configuration or hosting deployment is performed by the local scripts.
 
@@ -29,6 +29,8 @@ The script starts the dedicated local fixture, backend, and frontend on loopback
 ```
 
 The startup script starts the scanner fixture, Security Test Lab, backend, and frontend. It prints the local dashboard and target URLs. The normal `/api/scan` endpoint still rejects localhost/private addresses. The separate `/api/test-target-scan` endpoint accepts only the exact dynamic loopback HTTP/HTTPS port pair for the dedicated lab, verifies the lab identity marker after every redirect, and trusts its temporary development CA only for this isolated local route. Startup/shutdown records validate root and helper process identities; unknown or unverifiable processes are left alone.
+
+If startup reports that loopback socket access is denied or the fixture does not become ready, run it from a normal developer PowerShell session with local loopback networking permitted. Do not disable the firewall or loosen URL protections to work around a managed environment policy.
 
 ## Tests
 
@@ -65,3 +67,4 @@ Backend integration tests bind loopback HTTP/HTTPS fixtures and do not scan publ
 - [Test results](TEST_RESULTS.md)
 - [Security policy](SECURITY.md)
 - [TODO](TODO.md)
+- [Hackathon submission readiness package](submission/FINAL_READINESS_REPORT.md)

@@ -8,6 +8,29 @@ from app.scanner.engine import findings_from_response, PinnedAsyncBackend
 from app.security.url_guard import resolve_public_target
 import asyncio
 
+def test_pinned_public_transport_uses_certifi_for_verified_tls(monkeypatch):
+    calls=[]
+    original=engine.ssl.create_default_context
+    def capture_context(*args,**kwargs):
+        calls.append(kwargs.get('cafile'))
+        return original(*args,**kwargs)
+    monkeypatch.setattr(engine.ssl,'create_default_context',capture_context)
+    transport=engine.PinnedAsyncTransport(True,{('example.test',443):('8.8.8.8',)})
+    try:
+        assert calls
+        assert all(path==engine.certifi.where() for path in calls)
+    finally:
+        asyncio.run(transport.aclose())
+
+def test_tls_evidence_uses_certifi_bundle_by_default(monkeypatch):
+    calls=[]
+    def fail_context(*,cafile=None):
+        calls.append(cafile)
+        raise engine.ssl.SSLError('test only')
+    monkeypatch.setattr(engine.ssl,'create_default_context',fail_context)
+    engine.tls_evidence('https://example.test/',('8.8.8.8',))
+    assert calls==[engine.certifi.where()]
+
 def resolver_for(address):
     return lambda host,port,type: [(socket.AF_INET,socket.SOCK_STREAM,6,'',(address,port))]
 

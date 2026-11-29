@@ -45,9 +45,13 @@ function mockAppCheck() {
 describe('Firebase web app initialization', () => {
   it('initializes Firebase configuration without claiming App Check or AI readiness when App Check settings are absent', async () => {
     stubFirebaseConfig();
+    vi.stubEnv('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY', '');
     vi.stubEnv('VITE_RECAPTCHA_V3_SITE_KEY', '');
+    vi.stubEnv('PROD', true);
+    vi.stubEnv('DEV', false);
+    stubBrowser('unishield-ai-frontend-demo.vercel.app');
 
-    const { configured, firebaseStatus } = await import('./firebase');
+    const { configured, firebaseStatus, getFirebaseAICloudReadinessError } = await import('./firebase');
     const app = getApps()[0];
 
     expect(configured).toBe(true);
@@ -62,6 +66,8 @@ describe('Firebase web app initialization', () => {
     expect(firebaseStatus.appCheckReady).toBe(false);
     expect(firebaseStatus.appCheckProvider).toBeNull();
     expect(firebaseStatus.appCheckTokenStatus).toBe('not-configured');
+    expect(firebaseStatus.appCheckEnterpriseSiteKeyConfigured).toBe(false);
+    expect(getFirebaseAICloudReadinessError()).toContain('VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is missing from this build');
     expect(firebaseStatus.aiInferenceVerified).toBe(false);
   });
 
@@ -181,6 +187,7 @@ describe('Firebase web app initialization', () => {
     expect(mocks.initializeAppCheck.mock.calls[0][0]).toBe(getApps()[0]);
     expect(mocks.getToken).toHaveBeenCalledWith(mocks.initializeAppCheck.mock.results[0].value);
     expect(firebaseStatus.appCheckProvider).toBe('recaptcha-enterprise');
+    expect(firebaseStatus.appCheckEnterpriseSiteKeyConfigured).toBe(true);
     expect(firebaseStatus.appCheckReady).toBe(true);
     expect(isFirebaseAICloudReady()).toBe(true);
   });
@@ -281,7 +288,8 @@ describe('Firebase web app initialization', () => {
     vi.stubEnv('PROD', false);
     stubBrowser('localhost');
     const mocks = mockAppCheck();
-    const apiKeyError = new Error('API_KEY_INVALID: apiKey=AIzaEXAMPLESECRET1234567890123456789');
+    const fakeApiKey = `AIza${'A'.repeat(35)}`;
+    const apiKeyError = new Error(`API_KEY_INVALID: apiKey=${fakeApiKey}`);
     mocks.getToken.mockRejectedValue(apiKeyError);
 
     const { firebaseStatus, getFirebaseAI } = await import('./firebase');
