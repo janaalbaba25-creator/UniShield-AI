@@ -30,7 +30,7 @@ The newly built public JS bundle was fetched and compared in memory. It contains
 - `ONLY_ON_DEVICE` timed out after 120 seconds during Chrome model initialization/download (53% displayed). No on-device response verified; no Gemini Nano version exposed by the browser.
 - Hybrid on-device-to-cloud fallback was not proven. Cloud inference and App Check were independently verified.
 - Backend was not redeployed; its existing public deployment returned health 200.
-- Billing plan state and actual usage charges were not inspected. No billing, card, plan or Firebase settings changed.
+- Firebase Console read-only check showed Spark and November 2026 project cost No-cost. Vercel account plan and detailed AI usage were not inspected. No billing, card, plan or Firebase settings changed.
 - Vercel did not display a source Git SHA in CLI output. Deployment was created from the local working-tree code at the stated HEAD. `main`/backup remained unchanged.
 
 ## Build/test evidence

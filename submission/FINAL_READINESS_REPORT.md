@@ -290,3 +290,8 @@ This update records the latest local changes and supersedes earlier test counts 
 - Tests rerun after the config correction: frontend 38/38, TypeScript pass, production build pass (1,594 modules); backend 78/78 pass (one Starlette/httpx deprecation warning). One initial fixture test was transiently aborted (WinError 10053); its targeted rerun passed and the full suite then passed.
 - No source code, Firebase Console, enforcement, billing, Firebase Hosting, `main`, or backup tag changes. Vercel environment config and Production frontend deployment were changed as authorized. Vercel Hobby/Firebase Spark were not rechecked in billing consoles during this run; no paid feature/card/upgrade was requested or activated.
 - Deployed frontend source was the working-tree code at commit `50bda3d637a5d1903b2a5efb18c1edc3052fac6b`. `main` and `backup-before-hosting-changes` remained at `6c48373384ddf7d95ffd362aabb66b5390b2f16f` at verification. The named backup directory was not modified.
+
+## Read-only billing check — 2026-11-30 01:02 Asia/Hebron
+
+- Firebase Console project `unishield-ai` → Usage and billing → Overview displayed current plan **Spark** and November 2026 project cost **No-cost**. No upgrade or payment flow was opened.
+- Vercel account billing/plan and detailed Gemini quota usage were not independently checked.

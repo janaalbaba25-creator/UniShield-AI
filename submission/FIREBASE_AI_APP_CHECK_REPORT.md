@@ -26,4 +26,4 @@ Chrome 158 desktop reported Prompt API present and local model `downloadable`. `
 
 ## Configuration/service notes
 
-Required Production public variables were confirmed present: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, and `VITE_API_URL`. Values were never printed. No Firebase enforcement/provider setting, billing, or Hosting configuration was changed.
+Required Production public variables were confirmed present: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, and `VITE_API_URL`. Values were never printed. Firebase Console Usage and billing showed Spark and November 2026 project cost No-cost. No enforcement/provider, billing, or Hosting setting was changed; detailed AI quota usage and Vercel charges were not inspected.

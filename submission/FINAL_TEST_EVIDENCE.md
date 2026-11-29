@@ -289,3 +289,8 @@ No real App Check token, Firebase AI inference, public scanner request, or produ
 ### Scope / limitations
 
 No backend source, scanner settings, SSRF controls, Firebase settings, billing settings or Firebase Hosting changes were made. No separate live CORS preflight was issued; cross-origin production scan success is evidence that the browser-to-backend POST path worked. Vercel/Firebase billing plan state was not independently inspected. `lint` is not defined as a frontend package script.
+
+## Read-only billing check — 2026-11-30 01:02 Asia/Hebron
+
+- Firebase Console Usage and billing Overview for `unishield-ai`: plan **Spark**, November 2026 project cost **No-cost**. No payment or upgrade setting was changed.
+- Vercel account billing/plan and detailed AI quota usage remain unverified.
