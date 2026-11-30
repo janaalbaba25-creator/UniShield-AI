@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { inspectLocalModelAvailability, testInferencePath, type LocalModelDiagnostic } from '../services/ai';
+import { describeInferenceSource, inspectLocalModelAvailability, testInferencePath, type LocalModelDiagnostic } from '../services/ai';
 import { getFirebaseAICloudReadinessError, getFirebaseStatus, isFirebaseAICloudReady, subscribeFirebaseStatus } from '../services/firebase';
 import type { Scan } from '../types';
 
@@ -102,7 +102,7 @@ export default function AIDiagnostics({ scan, latestSource, latestMode, latestFa
       <div className="ai-diagnostic-item"><b>reCAPTCHA Enterprise build configuration</b><span>{firebase.appCheckEnterpriseSiteKeyConfigured ? 'Public site key is embedded in this build (value hidden).' : 'Missing VITE_RECAPTCHA_ENTERPRISE_SITE_KEY in this build.'}</span></div>
       <div className="ai-diagnostic-item"><b>Cloud preconditions</b><span>{cloudReady ? 'Supported App Check token/provider present. A live request is still required to verify Firebase AI Logic access.' : getFirebaseAICloudReadinessError()}</span></div>
       <div className="ai-diagnostic-item"><b>Selected strategy</b><span>{cloudReady ? 'PREFER_ON_DEVICE; Firebase may use cloud fallback.' : 'ONLY_ON_DEVICE; cloud is blocked until App Check is ready.'}</span></div>
-      <div className="ai-diagnostic-item"><b>Latest AI Analyst response</b><span>{latestSource ? `${latestMode ?? 'Mode unavailable'} · ${latestSource === 'ON_DEVICE' ? 'On-device (Firebase SDK confirmed)' : 'Cloud (Firebase SDK confirmed)'} · ${latestSuccessAt ? new Date(latestSuccessAt).toLocaleString() : 'time unavailable'}` : 'No verified response in this session'}</span></div>
+      <div className="ai-diagnostic-item"><b>Latest AI Analyst response</b><span>{latestSource ? `${latestMode ?? 'Mode unavailable'} · ${describeInferenceSource({ source: latestSource, mode: latestMode ?? 'CLOUD_ONLY', fallbackReason: latestFallbackReason || undefined })} · ${latestSuccessAt ? new Date(latestSuccessAt).toLocaleString() : 'time unavailable'}` : 'No verified response in this session'}</span></div>
       {latestFallbackReason && <div className="ai-diagnostic-item"><b>Last fallback reason</b><span>{safeDiagnosticText(latestFallbackReason)}</span></div>}
       <div className="ai-diagnostic-item"><b>Cloud gate</b><span>{appCheckDescription}</span></div>
     </div>

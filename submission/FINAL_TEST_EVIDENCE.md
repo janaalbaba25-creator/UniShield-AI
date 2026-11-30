@@ -294,3 +294,11 @@ No backend source, scanner settings, SSRF controls, Firebase settings, billing s
 
 - Firebase Console Usage and billing Overview for `unishield-ai`: plan **Spark**, November 2026 project cost **No-cost**. No payment or upgrade setting was changed.
 - Vercel account billing/plan and detailed AI quota usage remain unverified.
+# Follow-up test run — 2026-11-30 20:55 Asia/Hebron
+
+- Frontend Vitest: **38 passed / 38 total**.
+- Frontend TypeScript check: **passed**.
+- Frontend production build: **passed** with the required production API URL supplied only to that process; 1,594 modules transformed. Running build without `VITE_API_URL` failed with the intentional production API validation error.
+- Backend Pytest: **78 passed**, one Starlette/httpx deprecation warning.
+- `git diff --check`: **passed**. The only application source file changed is `frontend/src/components/AIDiagnostics.tsx`; the six submission reports also received this follow-up note.
+- Public endpoint/Vercel checks did not reach HTTP/API because DNS lookup failed for public hosts. No inference or scan was sent in this follow-up. See the earlier real production evidence below; those results were not reproduced during this run.

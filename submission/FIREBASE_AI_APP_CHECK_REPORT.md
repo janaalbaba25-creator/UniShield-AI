@@ -27,3 +27,7 @@ Chrome 158 desktop reported Prompt API present and local model `downloadable`. `
 ## Configuration/service notes
 
 Required Production public variables were confirmed present: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`, and `VITE_API_URL`. Values were never printed. Firebase Console Usage and billing showed Spark and November 2026 project cost No-cost. No enforcement/provider, billing, or Hosting setting was changed; detailed AI quota usage and Vercel charges were not inspected.
+# Follow-up implementation note — 2026-11-30 20:55 Asia/Hebron
+
+- Diagnostic display now reuses the tested `describeInferenceSource()` logic so a verified `HYBRID` mode with SDK-reported `IN_CLOUD` is presented as a cloud fallback. It continues to derive the execution source from Firebase SDK metadata; no readiness state or token behavior was changed.
+- No Firebase settings or AI request were changed/performed in this follow-up. Earlier verified App Check token and real `ONLY_IN_CLOUD` response remain documented below. On-device inference, Hybrid fallback success, and Gemini Nano 4 identity remain unverified.

@@ -36,3 +36,8 @@ The newly built public JS bundle was fetched and compared in memory. It contains
 ## Build/test evidence
 
 Frontend 38/38 tests, typecheck, and production build passed (1,594 modules); backend 78 tests passed with one deprecation warning. Full logs are summarized in `FINAL_TEST_EVIDENCE.md`.
+# Follow-up deployment status — 2026-11-30 20:55 Asia/Hebron
+
+- No deployment was attempted: `vercel whoami` could not reach `api.vercel.com` because its hostname did not resolve. GitHub remote lookup and current public endpoint checks were likewise blocked by DNS before HTTP.
+- A narrow diagnostic UI source change is local and verified by tests/build, but is not committed or deployed. `git add` was blocked because the workspace denied creation of `.git/index.lock`; no staging, commit, or push occurred.
+- Do not treat earlier Production status as a verification of this changed source. The existing deployment was not modified in this follow-up.

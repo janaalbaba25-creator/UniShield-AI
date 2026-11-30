@@ -295,3 +295,10 @@ This update records the latest local changes and supersedes earlier test counts 
 
 - Firebase Console project `unishield-ai` → Usage and billing → Overview displayed current plan **Spark** and November 2026 project cost **No-cost**. No upgrade or payment flow was opened.
 - Vercel account billing/plan and detailed Gemini quota usage were not independently checked.
+# Follow-up verification — 2026-11-30 20:55 Asia/Hebron
+
+- Fixed a UI reporting issue in `frontend/src/components/AIDiagnostics.tsx`: the latest-response line now uses the already-tested `describeInferenceSource()` helper, so a verified `HYBRID` request whose SDK source is `IN_CLOUD` is labeled as a cloud fallback, while cloud-only answers remain cloud-only. This changes presentation only; inference and scanner behavior are unchanged.
+- Frontend tests **38/38 passed**; TypeScript check passed; backend tests **78 passed** with one existing Starlette/httpx deprecation warning. Production build passed with process-scoped `VITE_API_URL=https://unishield-ai-backend-demo.vercel.app` (1,594 modules). Build without this required environment value correctly failed closed.
+- Current network verification was blocked before HTTP: DNS did not resolve `github.com`, `api.vercel.com`, or the public app hosts. Consequently Vercel authentication/deployment, GitHub push, and current public availability could not be verified in this follow-up. No repeated network retries were made.
+- The change remains local and uncommitted: Git index staging failed with `Permission denied` creating `.git/index.lock`. Branch remains `vercel-deployment`; local `main` resolves to `6c48373384ddf7d95ffd362aabb66b5390b2f16f`; the existing `backup-before-hosting-changes` tag was not modified (it currently resolves locally to `8203de94758a5e6f3595b390e1b8c79403f7fbd9`). No production deployment occurred.
+- Prior real App Check token, cloud inference, AI grounding, and scanner evidence remain as documented below; none were repeated in this follow-up. On-device inference and end-to-end Hybrid behavior remain unverified; Gemini Nano 4 is not claimed.
