@@ -19,9 +19,9 @@ Evidence status as of 2026-11-30. `VERIFIED` means direct evidence exists for th
 | Local Test Lab in production | PROTECTED IN SOURCE | Local controls are now conditioned on Vite development mode and local-test flag; generated production bundle omitted local test UI/routes. Not deployed. |
 | Firebase Authentication | NOT IMPLEMENTED | No sign-in flow or server-side Firebase ID-token verification. |
 | Persistent assessment reports | NOT IMPLEMENTED | Session-only state; Firestore not wired into application. |
-| Public source repository | BLOCKED — NOT PUBLICLY BROWSEABLE | Authenticated Git operations succeeded, but an unauthenticated repository-page request returned HTTP 404, consistent with private visibility. The event requires public visibility; owner authorization is required before exposing the source. |
-| Open-source license | VERIFIED | Root `LICENSE` contains Apache License 2.0. |
+| Public source repository | VERIFIED | Unauthenticated GitHub repository page returned HTTP 200; GitHub API reports `private=false`; default branch is `vercel-deployment`. |
+| Open-source license | VERIFIED | Root `LICENSE` now matches the canonical Apache-2.0 text; GitHub's license endpoint reports SPDX `Apache-2.0`. |
 | Three-minute demo video | NOT IMPLEMENTED | Script and checklist are prepared; no public YouTube video URL is recorded. Rules require a public YouTube video of at most three minutes in English or with English subtitles. |
 | Event portal/submission metadata | NOT VERIFIED | Team/event portal requirements were not supplied or checked. |
 
-**Conclusion: NOT READY for final submission as a verified hybrid AI product.** Cloud and App Check have real prior-session evidence, but on-device inference, hybrid fallback, and exact Nano 4 identity remain unverified. Current repository visibility and the required public demo video are also unresolved. See `HYBRID_INFERENCE_EVIDENCE.md` and the latest addenda in the final reports.
+**Conclusion: NOT READY for final submission as a verified hybrid AI product.** Cloud and App Check have real prior-session evidence, but on-device inference, hybrid fallback, and exact Nano 4 identity remain unverified. The public repository and Apache-2.0 detection are verified; the required public demo video and Devpost submission remain incomplete. See `HYBRID_INFERENCE_EVIDENCE.md` and the latest addenda in the final reports.

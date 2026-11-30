@@ -79,3 +79,10 @@ Frontend 38/38 tests, typecheck, and production build passed (1,594 modules); ba
 - Tests after the code change: Frontend **41/41**, TypeScript **passed**, production build **passed** (1,594 modules); Backend **78/78**, one pre-existing Starlette/httpx deprecation warning.
 - The new diagnostic enables an actual preferred-mode check but no new Firebase AI, App Check, or scanner request was made after deployment. The earlier real cloud/App Check and scanner evidence remains historical. Local inference and live hybrid fallback remain unverified.
 - Unauthenticated GitHub page access returned 404 although authenticated Git operations succeeded, consistent with a private repository. The public repository requirement remains blocked pending owner authorization to change visibility. No Devpost entry or demo video was published.
+
+## Approved public repository and license verification — 2026-11-30
+
+- After the owner approved public visibility, GitHub API reports `private=false`; unauthenticated repository and `vercel-deployment` branch pages returned HTTP 200.
+- The root `LICENSE` on `vercel-deployment` was completed from GitHub's canonical Apache-2.0 text because the earlier file was truncated and GitHub reported `NOASSERTION`. The repository default branch is now `vercel-deployment`; GitHub's license API reports `Apache-2.0`.
+- This changed repository visibility/default-branch metadata and the license file on `vercel-deployment`. The `main` branch commit and backup tag were not modified. The frontend deployment remains `dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5`; no redeployment was required for this repo-only update.
+- No Devpost entry or video was published.

@@ -22,4 +22,4 @@ UniShield turns security response details into evidence-backed, actionable expla
 - Firebase Authentication and Firestore-backed persistence are not implemented; assessments are held in the current browser session.
 - The real local-model and hybrid-fallback paths remain unverified. Do not claim Gemini Nano 4.
 - One live public assessment and one real Firebase cloud response are recorded; these are individual tests, not a broad availability or reliability guarantee.
-- This repository contains the project’s Apache-2.0 license. Current GitHub public visibility and Devpost submission metadata were not verified in the latest check.
+- The public GitHub repository uses `vercel-deployment` as its default branch; GitHub's public API recognizes the root license as Apache-2.0. Devpost submission metadata is not yet complete.

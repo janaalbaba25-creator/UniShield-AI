@@ -4,6 +4,7 @@ UniShield AI is a local-first passive website security assessment tool. It inspe
 
 - Public frontend: https://unishield-ai-frontend-demo.vercel.app/
 - Backend health: https://unishield-ai-backend-demo.vercel.app/health
+- Source repository: https://github.com/janaalbaba25-creator/UniShield-AI (Apache-2.0)
 - Working branch: `vercel-deployment` (deployment evidence: `submission/PRODUCTION_DEPLOYMENT_REPORT.md`)
 
 ## What is implemented
