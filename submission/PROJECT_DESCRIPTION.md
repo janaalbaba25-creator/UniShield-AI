@@ -12,7 +12,7 @@ Hybrid preference and explicit fallback are implemented in the source, but **end
 - Added server-side authorization acknowledgement and SSRF protections, including public-address validation, DNS pinning, redirect revalidation, TLS verification, streaming response-size limits, scan deadlines, and abuse controls.
 - Built a separate local Security Test Lab with HTTP and HTTPS scenarios whose findings are derived from actual fixture responses; public scan routes continue to reject private and loopback addresses.
 - Integrated Firebase AI Logic Web with cloud-only, on-device-only, and preferred-on-device modes; added source-aware diagnostics and grounding checks against real scanner finding IDs.
-- Published the web application and backend on the existing Vercel domains, and added deployment, test, limitation, and security documentation. The deployed application source commit is `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`; the current branch tip is `03256d6b4afca9d28a667549b913d7e805f1c26c` after a documentation-only evidence update. The frontend Production deployment is Ready and contains the preferred-mode diagnostic. Deployment and test evidence is in `PRODUCTION_DEPLOYMENT_REPORT.md` and `FINAL_TEST_EVIDENCE.md`.
+- Published the web application and backend on the existing Vercel domains, and added deployment, test, limitation, and security documentation. The deployed application source commit is `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`; later branch updates are documentation-only. The frontend Production deployment is Ready and contains the preferred-mode diagnostic. Deployment and test evidence is in `PRODUCTION_DEPLOYMENT_REPORT.md` and `FINAL_TEST_EVIDENCE.md`.
 
 ## Value proposition and limitations
 
