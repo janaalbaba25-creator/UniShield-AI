@@ -16,6 +16,14 @@
 - [ ] Keep environment files, API keys, debug tokens, and service-account credentials off screen and out of the recording.
 - [ ] Prepare an honest fallback narration if scan, App Check, or model is unavailable.
 
+## Official submission checks
+
+- [ ] Confirm the GitHub repository is public and its Apache-2.0 license is visible in the repository About area. Public visibility is required by the event; do not expose the repository without the owner’s confirmation.
+- [ ] Include an English project description with the value proposition, Firebase AI Logic usage, features, and a summary of work completed during the submission period.
+- [ ] Record a real demo of no more than three minutes and publish it publicly on YouTube; use English narration or English subtitles.
+- [ ] Add the public demo URL, repository URL, and hosted project URL to the Devpost submission.
+- [ ] Verify the submitted description and video do not claim on-device inference, hybrid fallback, or Gemini Nano 4 beyond the evidence in `HYBRID_INFERENCE_EVIDENCE.md`.
+
 ## During demo
 
 - [ ] Show the actual target and user authorization acknowledgement.

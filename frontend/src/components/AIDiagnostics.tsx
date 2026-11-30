@@ -10,7 +10,7 @@ type Props = {
   latestFallbackReason: string;
   latestSuccessAt: string | null;
 };
-type TestResult = { path: 'ON_DEVICE' | 'IN_CLOUD'; source: 'ON_DEVICE' | 'IN_CLOUD'; summary: string };
+type TestResult = { path: 'ON_DEVICE' | 'IN_CLOUD' | 'HYBRID'; mode: 'HYBRID' | 'ON_DEVICE_ONLY' | 'CLOUD_ONLY'; source: 'ON_DEVICE' | 'IN_CLOUD'; summary: string; fallbackReason?: string; completedAt: string };
 
 function errorCategory(message: string): string {
   if (/app check|api_key_invalid|attestation|recaptcha/i.test(message)) return 'App Check / Firebase configuration';
@@ -55,11 +55,11 @@ export default function AIDiagnostics({ scan, latestSource, latestMode, latestFa
     return () => { active = false; };
   }, []);
 
-  const runTest = async (path: 'ON_DEVICE' | 'IN_CLOUD') => {
+  const runTest = async (path: 'ON_DEVICE' | 'IN_CLOUD' | 'HYBRID') => {
     if (!scan || busy) return;
     setBusy(true);
     setOutcome(null);
-    if (path === 'ON_DEVICE') {
+    if (path !== 'IN_CLOUD') {
       setInitialization('Initializing the local model; Chrome may download it now.');
       setProgress(0);
     }
@@ -68,12 +68,19 @@ export default function AIDiagnostics({ scan, latestSource, latestMode, latestFa
         setProgress(value);
         setInitialization(value >= 1 ? 'Model initialization complete.' : `Model download/initialization: ${Math.round(value * 100)}%`);
       });
-      if (result.source !== path) throw new Error(`Firebase reported ${result.source}; this ${path} test was not passed.`);
+      if (path !== 'HYBRID' && result.source !== path) throw new Error(`Firebase reported ${result.source}; this ${path} test was not passed.`);
       if (path === 'ON_DEVICE') setInitialization('Model initialized and returned an on-device response.');
-      setOutcome({ passed: true, message: `Real Firebase response received; SDK source verified as ${result.source}.`, test: { path, source: result.source, summary: result.answer.summary } });
+      if (path === 'HYBRID') setInitialization(`Preferred inference completed as ${result.source}; the Firebase source is verified.`);
+      setOutcome({
+        passed: true,
+        message: path === 'HYBRID'
+          ? `Real response received for PREFER_ON_DEVICE. Firebase verified ${result.source}; actual path: ${result.mode}.`
+          : `Real Firebase response received; SDK source verified as ${result.source}.`,
+        test: { path, mode: result.mode, source: result.source, summary: result.answer.summary, fallbackReason: result.fallbackReason, completedAt: new Date().toISOString() },
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Inference test failed without a readable error.';
-      if (path === 'ON_DEVICE') setInitialization(`Initialization/test failed: ${message}`);
+      if (path !== 'IN_CLOUD') setInitialization(`Initialization/test failed: ${message}`);
       setOutcome({ passed: false, message });
     } finally {
       setBusy(false);
@@ -109,12 +116,13 @@ export default function AIDiagnostics({ scan, latestSource, latestMode, latestFa
     <div className="ai-diagnostic-actions">
       <button type="button" className="secondary-btn" disabled={!scan || busy || !device?.browserCompatible} onClick={() => void runTest('ON_DEVICE')}>Test on-device · ONLY_ON_DEVICE</button>
       <button type="button" className="secondary-btn" disabled={!scan || busy} onClick={() => void runTest('IN_CLOUD')}>Test cloud · ONLY_IN_CLOUD</button>
+      <button type="button" className="secondary-btn" disabled={!scan || busy || !device?.browserCompatible || !cloudReady} onClick={() => void runTest('HYBRID')}>Test hybrid · PREFER_ON_DEVICE</button>
     </div>
     {!scan && <p className="ai-diagnostic-note">Run an assessment first. Diagnostic prompts use only that scan’s real findings and evidence.</p>}
     {outcome && <div className={`ai-diagnostic-outcome ${outcome.passed ? 'passed' : 'failed'}`} role="status" aria-live="polite">
       <b>{outcome.passed ? 'Test passed' : 'Test not passed'}</b><span>{safeDiagnosticText(outcome.message)}</span>
       {!outcome.passed && <span>Error category: {errorCategory(outcome.message)}</span>}
-      {outcome.test && <><span>Verified source: {outcome.test.source}</span><p>Response summary: {safeDiagnosticText(outcome.test.summary)}</p></>}
+      {outcome.test && <><span>Requested: {outcome.test.path === 'HYBRID' ? 'PREFER_ON_DEVICE' : outcome.test.path === 'ON_DEVICE' ? 'ONLY_ON_DEVICE' : 'ONLY_IN_CLOUD'}</span><span>Actual mode: {outcome.test.mode} · Verified source: {outcome.test.source}</span><span>Completed: {new Date(outcome.test.completedAt).toLocaleString()}</span>{outcome.test.fallbackReason && <span>Fallback evidence: {safeDiagnosticText(outcome.test.fallbackReason)}</span>}<p>Response summary: {safeDiagnosticText(outcome.test.summary)}</p></>}
     </div>}
     <p className="ai-diagnostic-note">The web SDK uses Chrome’s Prompt API for its local model. The runtime does not expose a verifiable Gemini Nano version; this screen will not label it Nano 4.</p>
   </section>;

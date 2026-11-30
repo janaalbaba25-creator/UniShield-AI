@@ -2,6 +2,10 @@
 
 UniShield AI is a local-first passive website security assessment tool. It inspects HTTP(S) responses for TLS, redirect behavior, security headers, and cookie attributes. Use public scanning only for sites you own or are explicitly authorized to assess.
 
+- Public frontend: https://unishield-ai-frontend-demo.vercel.app/
+- Backend health: https://unishield-ai-backend-demo.vercel.app/health
+- Working branch: `vercel-deployment` (deployment evidence: `submission/PRODUCTION_DEPLOYMENT_REPORT.md`)
+
 ## What is implemented
 
 - React, TypeScript, Vite frontend and FastAPI scanner API.
@@ -9,7 +13,7 @@ UniShield AI is a local-first passive website security assessment tool. It inspe
 - Separate developer fixture endpoint bound to loopback and fixed scenarios; it does not accept arbitrary local URLs.
 - Separate [UniShield Security Test Lab](test-target/README.md) website with secure, misconfigured, and custom profiles. It runs on dynamic loopback HTTP/HTTPS ports and returns real headers, cookies, TLS, and redirects.
 - Session-only results and browser Print to PDF export. Authentication and Firestore persistence are not implemented.
-- Firebase AI Logic web hybrid code using Firebase JS SDK 12.19.0, Gemini Developer API backend, Chrome Prompt API, and the response's `inferenceSource`. AI results are grounded against scanner finding IDs. Real inference is not claimed until a live response is received.
+- Firebase AI Logic web code using Firebase JS SDK 12.19.0, Gemini Developer API backend, Chrome Prompt API, and Firebase's response `inferenceSource`. AI explanations are grounded against scanner finding IDs. A prior production browser session verified an App Check token, a real `ONLY_IN_CLOUD` response, and an AI explanation tied to a real scan. These were not repeated after the latest UI-only deployment. `ONLY_ON_DEVICE` timed out during local model initialization, and end-to-end hybrid fallback is not verified; Gemini Nano 4 is not claimed.
 - Production cloud AI requires a returned App Check token and the supported reCAPTCHA Enterprise provider. This code/configuration alone does not prove Console enforcement or a successful inference request.
 
 Firebase setup and live-service limitations are documented in [FIREBASE_SETUP.md](FIREBASE_SETUP.md). No Firebase Console configuration or hosting deployment is performed by the local scripts.
@@ -55,7 +59,7 @@ Backend integration tests bind loopback HTTP/HTTPS fixtures and do not scan publ
 - Only one final response is assessed; headers/cookies may vary by route.
 - TLS is checked from the backend host; a failed or untrusted TLS connection is reported as such.
 - Results and reports are held only in the current UI session. There is no authentication, cross-session history, report API, or Firestore write path.
-- Firebase app configuration is present locally, but App Check token exchange and Firebase AI inference must be verified at runtime. Do not treat SDK initialization or unit tests as proof of Firebase service access.
+- Firebase and AI state must be checked at runtime. Prior cloud and App Check success is documented in `submission/FIREBASE_AI_APP_CHECK_REPORT.md`; a build or unit test alone is not proof of live service access. The deployed build has the source-aware status label; the new explicit `PREFER_ON_DEVICE` diagnostic button is still local until the next verified deployment.
 - Public scanning requires ownership/permission. No unauthorised external scans are used in local verification.
 
 ## Project guides
@@ -68,3 +72,5 @@ Backend integration tests bind loopback HTTP/HTTPS fixtures and do not scan publ
 - [Security policy](SECURITY.md)
 - [TODO](TODO.md)
 - [Hackathon submission readiness package](submission/FINAL_READINESS_REPORT.md)
+- [Hybrid inference evidence and limitations](submission/HYBRID_INFERENCE_EVIDENCE.md)
+- [Submission compliance matrix](submission/SUBMISSION_COMPLIANCE.md)

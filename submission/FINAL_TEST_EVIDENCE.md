@@ -302,3 +302,45 @@ No backend source, scanner settings, SSRF controls, Firebase settings, billing s
 - Backend Pytest: **78 passed**, one Starlette/httpx deprecation warning.
 - `git diff --check`: **passed**. The only application source file changed is `frontend/src/components/AIDiagnostics.tsx`; the six submission reports also received this follow-up note.
 - Public endpoint/Vercel checks did not reach HTTP/API because DNS lookup failed for public hosts. No inference or scan was sent in this follow-up. See the earlier real production evidence below; those results were not reproduced during this run.
+
+## Final Git/deployment retry — 2026-11-30 21:07 Asia/Hebron
+
+- Frontend tests: **38/38 passed**; TypeScript check: **passed**; Vite production build: **passed**, 1,594 modules; backend pytest: **78 passed**, one existing Starlette/httpx deprecation warning.
+- Local built-bundle checks (boolean-only): expected production backend URL **present**; localhost/127.0.0.1 API origin **absent**; updated “Cloud fallback (Firebase confirmed)” diagnostic label **present**.
+- Git local branch/commit: `vercel-deployment` / `2a2da6ca4c5e3052afd2bd62328842764c5dd319`. Local origin tracking ref remains `2333a0b43f7713893fac9a42b3d837e720552401`; GitHub push was not attempted because fresh DNS checks failed for `github.com`.
+- Vercel CLI authentication check failed at DNS resolution of `api.vercel.com`; public frontend and backend HTTP checks failed before HTTP because their hostnames did not resolve. No production deployment or Firebase AI/scanner live request occurred in this run.
+- The frontend/backend Vercel project names are present in local project metadata, but remote production variables and deployment status were not verifiable. Backend code is unchanged.
+
+## Post-push Production verification — 2026-11-30 21:16 Asia/Hebron
+
+- GitHub remote refs verified after push: `vercel-deployment` = `2a2da6ca4c5e3052afd2bd62328842764c5dd319`; `main` = `6c48373384ddf7d95ffd362aabb66b5390b2f16f`; annotated backup tag peels to `6c48373384ddf7d95ffd362aabb66b5390b2f16f` and was unchanged.
+- Vercel production deployment `dpl_D3vtMwfQ3Ei5TZrhNxvCJycfSZMw`: **READY**, alias `https://unishield-ai-frontend-demo.vercel.app/`. Frontend HTML **200**, served JS **200**, backend `/health` **200**.
+- Production bundle checks (values withheld): expected backend origin **present**; localhost/loopback API URL **absent**; App Check Enterprise/getToken markers **present**; Firebase AI model marker **present**; updated Cloud fallback label **present**; Gemini/Groq private key and service-account/private-PEM marker **absent**.
+- Automated checks on the deployed source: Frontend **38/38**, TypeScript **passed**, production build **passed** (1,594 modules); Backend **78 passed**, one Starlette/httpx deprecation warning.
+- No new scanner or AI request was made after deployment. The earlier verified App Check token, cloud response, and scanner evidence are retained as prior evidence only; current post-deploy token/inference was not re-tested. On-device and end-to-end Hybrid inference remain unverified.
+
+## Hybrid diagnostic implementation and regression run — 2026-11-30 21:43 Asia/Hebron
+
+### Change made locally
+
+- `frontend/src/services/ai.ts`: added a `HYBRID` diagnostic mode that requires both the supported Prompt API and the App Check/cloud gate, then invokes the production AI Analyst's `explainScan()` path (`PREFER_ON_DEVICE`). The result is returned only when Firebase supplies a recognized `inferenceSource`.
+- `frontend/src/components/AIDiagnostics.tsx`: added a disabled-until-ready “Test hybrid · PREFER_ON_DEVICE” action and displays requested mode, actual mode, source, completion time, and fallback evidence. A real result only counts as pass at runtime after response/source validation.
+- `frontend/src/services/ai.test.ts`: added mocked tests for local source, cloud source/fallback metadata, and blocking without cloud fallback readiness.
+- Updated README, project description, submission compliance, demo script/checklist, and added `submission/HYBRID_INFERENCE_EVIDENCE.md` to distinguish live evidence from mock tests.
+
+### Test results
+
+- `npm.cmd --workspace frontend test -- --run`: **41 passed / 41**, 3 files.
+- `npm.cmd --workspace frontend run typecheck`: **passed**.
+- Production build with the expected production API URL supplied only to the build process: **passed**, Vite transformed 1,594 modules.
+- `backend/.venv/Scripts/python.exe -m pytest -q tests`: **78 passed**, one existing Starlette/httpx deprecation warning.
+- `git diff --check`: **passed** (line-ending conversion warnings only).
+
+### Live inference status and deployment
+
+- No real App Check token, Firebase AI request, on-device test, hybrid test, or scanner request was sent in this follow-up. The prior production App Check token, `ONLY_IN_CLOUD` result, grounded Analyst answer, and scanner result remain historical evidence from the prior browser session only.
+- The prior on-device attempt still has no response: initialization timed out at 120 seconds with 53% progress. Hybrid fallback is still **not verified**.
+- The browser-control surface could not access the local Chrome tab, so `chrome://on-device-internals` was not inspected. The local hybrid diagnostic implementation is not yet deployed; current Vercel Production remains the previously verified `2a2da6ca4c5e3052afd2bd62328842764c5dd319` deployment.
+- GitHub metadata lookup failed from this environment, so repository public/private visibility remains **not verifiable**. No repository visibility change was made.
+
+This is a source change plus documentation; test mocks do not prove genuine inference. The current deployed scanner and App Check configuration were not modified.

@@ -233,13 +233,24 @@ export function explainScan(scan: Scan, onProgress?: (progress: number) => void,
   });
 }
 
-/** Runs a user-initiated, single-path diagnostic against the supplied real scan. */
+/** Runs a user-initiated diagnostic against real scan evidence. Strict modes require the matching source; HYBRID exercises the Analyst's preferred path and returns only a Firebase-confirmed source. */
 export async function testInferencePath(
   scan: Scan,
-  path: 'ON_DEVICE' | 'IN_CLOUD',
+  path: 'ON_DEVICE' | 'IN_CLOUD' | 'HYBRID',
   onProgress?: (progress: number) => void,
   deps: AnalystTestDependencies = dependencies,
 ): Promise<InferenceResult> {
+  if (path === 'HYBRID') {
+    if (!deps.hasDeviceAPI()) {
+      throw new Error('Hybrid test unavailable: desktop Chrome 139+ and the Chrome Prompt API are required for the preferred on-device path.');
+    }
+    if (!deps.isCloudInferenceReady()) {
+      throw new Error(`Hybrid test blocked because its cloud fallback is unavailable: ${deps.cloudReadinessError()}`);
+    }
+    // Exercise the same user-initiated PREFER_ON_DEVICE path used by AI Analyst.
+    // explainScan only returns after Firebase confirms the response source.
+    return explainScan(scan, onProgress, deps);
+  }
   const mode = path === 'ON_DEVICE' ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD;
   if (path === 'IN_CLOUD' && !deps.isCloudInferenceReady()) {
     throw new Error(`Cloud test blocked: ${deps.cloudReadinessError()}`);

@@ -121,6 +121,34 @@ describe('Firebase AI Logic hybrid analyst', () => {
     expect(result).toMatchObject({ source: 'IN_CLOUD', mode: 'CLOUD_ONLY', answer });
   });
 
+  it('selects the Analyst hybrid strategy as PREFER_ON_DEVICE and reports the verified local source', async () => {
+    const d = deps({ source: 'on_device' });
+    const result = await testInferencePath(scan, 'HYBRID', undefined, d.runtime);
+
+    expect(d.getModel).toHaveBeenCalledWith(ai, InferenceMode.PREFER_ON_DEVICE);
+    expect(d.initializeDeviceModel).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ source: 'ON_DEVICE', mode: 'HYBRID', answer });
+  });
+
+  it('labels a preferred-mode cloud response as Firebase-confirmed fallback', async () => {
+    const d = deps({ source: 'in_cloud' });
+    const result = await testInferencePath(scan, 'HYBRID', undefined, d.runtime);
+
+    expect(d.getModel).toHaveBeenCalledWith(ai, InferenceMode.PREFER_ON_DEVICE);
+    expect(result).toMatchObject({
+      source: 'IN_CLOUD',
+      mode: 'HYBRID',
+      fallbackReason: 'Firebase AI Logic confirmed that this response used its cloud fallback.',
+    });
+  });
+
+  it('blocks the hybrid diagnostic when the cloud fallback gate is not ready', async () => {
+    const d = deps({ cloudReady: false, source: 'on_device' });
+    await expect(testInferencePath(scan, 'HYBRID', undefined, d.runtime)).rejects.toThrow('cloud fallback is unavailable');
+    expect(d.getModel).not.toHaveBeenCalled();
+    expect(d.generateContent).not.toHaveBeenCalled();
+  });
+
   it('does not issue a cloud diagnostic request unless App Check is ready', async () => {
     const d = deps({ appCheckReady: false, source: 'in_cloud' });
     await expect(testInferencePath(scan, 'IN_CLOUD', undefined, d.runtime)).rejects.toThrow('App Check');
