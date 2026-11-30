@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-30
 **Branch:** `vercel-deployment`
-**Current worktree HEAD:** `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`
+**Current worktree HEAD:** `03256d6b4afca9d28a667549b913d7e805f1c26c`
 **Release status: NOT READY**
 
 ## 1. Executive summary
@@ -333,6 +333,7 @@ This update records the latest local changes and supersedes earlier test counts 
 ## Final delivery update — 2026-11-30 21:52 Asia/Hebron
 
 - Commit `31bf5bf26900152e2bf9c9e378cfe45f733aabcb` was pushed to `origin/vercel-deployment`. Remote `main` and the backup tag still resolve to `6c48373384ddf7d95ffd362aabb66b5390b2f16f`. No force push or history rewrite occurred.
+- The evidence/documentation follow-up is now committed and pushed as `03256d6b4afca9d28a667549b913d7e805f1c26c`; it does not change the deployed application code, whose deployed source commit remains `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`.
 - Vercel Production deployment `dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5` is **READY** on the existing frontend domain. Frontend, JS asset, and backend `/health` all returned HTTP 200. The live JS includes the preferred hybrid diagnostic; no local API endpoint or private-key markers were found.
 - The latest regression run passed frontend **41/41**, TypeScript, production build (1,594 modules), and backend **78/78** with one existing Starlette/httpx deprecation warning.
 - No post-deploy AI token/inference request or scanner assessment was performed because browser control was unavailable. Prior App Check token, cloud response and scanner results remain prior-session evidence only. On-device inference remains failed/unverified and real hybrid fallback remains unverified.
