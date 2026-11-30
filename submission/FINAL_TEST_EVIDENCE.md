@@ -1,8 +1,8 @@
 # UniShield AI — Final Test Evidence
 
-**Verification timestamp:** 2026-11-28 14:26 UTC  
-**Branch:** `vercel-deployment`  
-**Scope:** local source and tests. No deployment, Vercel/Firebase setting change, inference request, or public scanner request was performed during this verification.
+**Verification timestamp:** 2026-11-30 21:52 Asia/Hebron
+**Branch:** `vercel-deployment`
+**Scope:** latest local source/tests plus read-only post-deployment HTTP and bundle checks. Earlier dated sections are retained as history; the final addenda supersede their statuses where noted.
 
 ## Frontend
 
@@ -340,7 +340,16 @@ No backend source, scanner settings, SSRF controls, Firebase settings, billing s
 
 - No real App Check token, Firebase AI request, on-device test, hybrid test, or scanner request was sent in this follow-up. The prior production App Check token, `ONLY_IN_CLOUD` result, grounded Analyst answer, and scanner result remain historical evidence from the prior browser session only.
 - The prior on-device attempt still has no response: initialization timed out at 120 seconds with 53% progress. Hybrid fallback is still **not verified**.
-- The browser-control surface could not access the local Chrome tab, so `chrome://on-device-internals` was not inspected. The local hybrid diagnostic implementation is not yet deployed; current Vercel Production remains the previously verified `2a2da6ca4c5e3052afd2bd62328842764c5dd319` deployment.
-- GitHub metadata lookup failed from this environment, so repository public/private visibility remains **not verifiable**. No repository visibility change was made.
+- The browser-control surface could not access the local Chrome tab, so `chrome://on-device-internals` was not inspected. The statements about pending deployment below were superseded when commit `31bf5bf26900152e2bf9c9e378cfe45f733aabcb` was pushed and deployed.
+- GitHub metadata lookup failed from the API, and an unauthenticated repository-page GET returned 404 even though authenticated remote access succeeded. This is consistent with private visibility; no repository visibility change was made.
 
 This is a source change plus documentation; test mocks do not prove genuine inference. The current deployed scanner and App Check configuration were not modified.
+
+## Post-change production smoke checks — 2026-11-30 21:52 Asia/Hebron
+
+- Commit **`31bf5bf26900152e2bf9c9e378cfe45f733aabcb`** was pushed normally to `origin/vercel-deployment`. Remote `main` and the backup tag still resolve to `6c48373384ddf7d95ffd362aabb66b5390b2f16f`.
+- Vercel deployment **`dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5`** reported `READY`, target `production`, and the existing frontend alias.
+- Read-only live checks: frontend HTTPS **200**, JS asset **200**, backend `/health` **200**. The live JS included the `PREFER_ON_DEVICE` diagnostic, contained no localhost/127.0.0.1 API origin, and contained no private-key/provider-secret markers.
+- No new browser App Check token, Gemini response, or scanner assessment was made after this deployment. Previous successful cloud/App Check and scanner actions are documented historical evidence and are not represented as new post-deploy tests.
+- Unauthenticated GitHub repository-page GET returned **404**; authenticated remote operations succeeded, indicating the repository is not publicly browseable (consistent with private visibility). No visibility setting was changed.
+- No video was recorded/uploaded and no Devpost submission was made. No billing, Firebase/Vercel environment variable, scanner security, `main`, or backup-tag setting was changed.

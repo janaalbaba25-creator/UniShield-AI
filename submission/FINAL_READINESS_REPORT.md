@@ -1,17 +1,19 @@
 # UniShield AI — Final Readiness Report
 
-**Date:** 2026-11-28  
-**Branch:** `vercel-deployment`  
-**Current worktree HEAD:** `b1eec6e31af6bde57cf1975315c883f039ef1673`  
+**Date:** 2026-11-30
+**Branch:** `vercel-deployment`
+**Current worktree HEAD:** `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`
 **Release status: NOT READY**
 
 ## 1. Executive summary
 
-The existing public scanner has one documented, real production assessment from the recovery run: `https://example.com/` returned six observed security-header findings through the deployed UI. Scanner code and its security protections were not modified in this task. I fixed a real AI source-labeling error in the local working tree and restricted the Security Test Lab UI to local development. Frontend typecheck, 30 frontend tests, and the production build pass.
+Production frontend deployment `dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5` is Ready at the existing public URL; the frontend, JS asset, and backend health endpoint returned HTTP 200 after deployment. The latest build contains an explicit `PREFER_ON_DEVICE` diagnostic. The deployed branch commit is `31bf5bf26900152e2bf9c9e378cfe45f733aabcb` on `vercel-deployment`; `main` and the backup tag remain at the protected backup commit.
 
-Firebase AI Logic has a genuine Web SDK implementation in source, but neither on-device inference nor cloud inference was verified with a real response. App Check production setup is not verified; the local environment lacks the reCAPTCHA Enterprise site key, and an older debug-token exchange returned `API_KEY_INVALID`. Firebase documentation says AI Logic App Check was automatically enforced for projects beginning 2026-11-02, so cloud access must not be assumed. The full backend suite and this turn’s public health check were blocked by the execution environment’s network/Windows asyncio restrictions. No production setting was changed, and nothing was committed, pushed, or deployed.
+A prior production browser session verified a reCAPTCHA Enterprise App Check token, a genuine Firebase `ONLY_IN_CLOUD` response with source `CLOUD_ONLY`, a grounded AI Analyst response, and a real public scan returning six findings. These requests were not repeated after the latest deployment. A prior `ONLY_ON_DEVICE` request timed out at 53% initialization progress after 120 seconds; there is no verified on-device response or real hybrid fallback. The current diagnostic/test additions are backed by mocked unit tests, not live inference.
 
-**Why NOT READY:** the required real hybrid paths and App Check production configuration have not been verified. Do not represent the project as a complete hybrid AI release until they are.
+The latest regression run passed 41 frontend tests, TypeScript, production build, and 78 backend tests (one existing Starlette/httpx deprecation warning). Scanner protections were not changed. The repository page returned HTTP 404 when read without authentication despite successful authenticated Git operations, consistent with a private repository; the official submission requires public visibility. The mandatory YouTube demo and Devpost submission are not complete. No billing/payment, Firebase settings, `main`, or backup tag changed.
+
+**Why NOT READY:** exact Gemini Nano 4 identity, successful on-device inference, live preferred-mode fallback, post-deployment AI smoke testing, public repository visibility, and the required video/submission remain unverified or incomplete.
 
 ## 2. Architecture and source review
 
@@ -28,14 +30,14 @@ Firebase AI Logic has a genuine Web SDK implementation in source, but neither on
 
 | Requirement | Status | Evidence / limitation |
 |---|---|---|
-| Firebase AI Logic SDK/API wiring | Implemented, live-unverified | `firebase/ai`, `getAI`, `GoogleAIBackend`, `getGenerativeModel`; SDK 12.19.0. |
-| Cloud model selection | Implemented, live-unverified | `gemini-3.5-flash-lite`; Firebase documentation lists it as a no-billing-required model. Project access/quota was not tested. |
-| On-device Web path | Implemented, live-unverified | Firebase AI Logic Web uses Chrome Prompt API; code checks browser/model availability and calls `initializeDeviceModel()` on a user action. No local model response was received. |
-| Hybrid preference and fallback | Implemented, unit-tested only | Source selects `PREFER_ON_DEVICE` when a cloud path is available; otherwise it uses `ONLY_ON_DEVICE`. Local initialization/generation errors trigger explicit cloud-only fallback only when the cloud gate is ready. |
-| Actual source reporting | Implemented; source-label bug fixed locally | Source comes from Firebase `inferenceSource`; UI now labels `ON_DEVICE_ONLY` as on-device and displays confirmed cloud fallback separately. Unit test covers all three labels. |
+| Firebase AI Logic SDK/API wiring | VERIFIED IN SOURCE; PRIOR CLOUD REQUEST VERIFIED | `firebase/ai`, `getAI`, `GoogleAIBackend`, `getGenerativeModel`; installed SDK 12.19.0. A real request previously returned cloud output; not repeated after latest deploy. |
+| Cloud model selection | PRIOR LIVE TEST PASSED | `gemini-3.5-flash-lite`; a real `ONLY_IN_CLOUD` response with source `CLOUD_ONLY` was received in a prior public browser session. Current quota was not queried. |
+| On-device Web path | NOT VERIFIED | Source uses Chrome Prompt API and `initializeDeviceModel()`; a real prior attempt timed out after 120 seconds at 53% download progress without a response. |
+| Hybrid preference and fallback | IMPLEMENTED; LIVE FALLBACK NOT VERIFIED | `PREFER_ON_DEVICE` selection and explicit cloud fallback are implemented. Current UI adds a real-path test action; only mocked code-path tests passed. |
+| Actual source reporting | VERIFIED IN SOURCE; LIVE SOURCE REPORTING VERIFIED FOR CLOUD ONLY | Source comes from Firebase `inferenceSource`; UI distinguishes local, cloud-only, and cloud fallback. The new `PREFER_ON_DEVICE` test button is deployed but not exercised after deployment. |
 | App Check debug provider | Local-only code path | Guarded by Vite development mode and loopback host; production bundle check found no debug-flag assignment or token literal. The Firebase SDK contains its own debug-provider implementation, but no debug token is embedded. |
-| Production App Check provider | Not verified / currently unconfigured locally | `frontend/.env.local` has no `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`; Vercel production variables and current Firebase Console registration could not be inspected in this run. A previous debug exchange returned `API_KEY_INVALID`; it was not retried. |
-| Firebase AI Logic enforcement | Not live-inspected | Firebase’s current documentation states App Check was automatically enforced for AI Logic projects beginning 2026-11-02. A real valid token and protected model request were not verified. |
+| Production App Check provider | PRIOR LIVE TOKEN VERIFIED; NOT RE-TESTED AFTER LATEST DEPLOYMENT | Public diagnostics previously showed an SDK-returned reCAPTCHA Enterprise token and a subsequent successful real cloud request. No token value is recorded. |
+| Firebase AI Logic enforcement | PRIOR PROTECTED REQUEST VERIFIED | A prior successful real Firebase AI response followed the App Check readiness gate; no App Check/inference request was sent after the latest deployment. |
 
 Official Web hybrid support requires Firebase JS SDK 12.5.0 or later and desktop Chrome 139 or later; the browser also needs the Prompt API enabled and sufficient storage/model availability. The web runtime does not provide verifiable evidence that its local model is specifically Gemini Nano 4. This app must not claim Nano 4.
 
@@ -323,7 +325,18 @@ This update records the latest local changes and supersedes earlier test counts 
 - Added unit coverage for preferred-mode local source, cloud fallback source, and the App Check/cloud-readiness block. These are mocked tests, not live inference evidence.
 - Local validation after this change: frontend **41/41 tests passed**, TypeScript passed, production build passed (1,594 modules); backend **78 passed** with the existing Starlette/httpx deprecation warning. Scanner/backend code was not changed.
 - The browser-control surface reported local browser access unavailable, so `chrome://on-device-internals` and a new real local/hybrid request could not be inspected. The prior real `ONLY_ON_DEVICE` attempt remains failed at 53% download progress after 120 seconds; prior real App Check and cloud-only successes remain historical evidence and were not repeated after the latest production deployment.
-- These source and submission-document changes are currently local and not yet pushed or deployed. The currently deployed UI does not contain the new hybrid test button. No readiness claim is upgraded by unit tests.
+- At the time of this addendum the source change was local; it was subsequently pushed and deployed as recorded in the final deployment update below. No readiness claim is upgraded by unit tests.
 - Official rules checked on 2026-11-30 require a public repository with an open-source license, a project description including work completed during the submission period, and a public YouTube demo of no more than three minutes in English or with English subtitles. Apache-2.0 and an English project description/script/checklist are present. Current GitHub visibility and a published video URL remain unverified/not supplied. The repository visibility check failed due to unavailable GitHub API connectivity; no visibility change was made.
 
 **Status remains NOT READY for a fully verified Hybrid AI submission.** Remaining technical blockers: successful local inference, live `PREFER_ON_DEVICE` response/source/fallback evidence, exact Gemini Nano 4 identity, and post-deploy AI smoke verification. Submission blockers: repository visibility confirmation, public demo video, and Devpost fields. No billing, payment method, Firebase settings, `main`, or backup tag was changed.
+
+## Final delivery update — 2026-11-30 21:52 Asia/Hebron
+
+- Commit `31bf5bf26900152e2bf9c9e378cfe45f733aabcb` was pushed to `origin/vercel-deployment`. Remote `main` and the backup tag still resolve to `6c48373384ddf7d95ffd362aabb66b5390b2f16f`. No force push or history rewrite occurred.
+- Vercel Production deployment `dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5` is **READY** on the existing frontend domain. Frontend, JS asset, and backend `/health` all returned HTTP 200. The live JS includes the preferred hybrid diagnostic; no local API endpoint or private-key markers were found.
+- The latest regression run passed frontend **41/41**, TypeScript, production build (1,594 modules), and backend **78/78** with one existing Starlette/httpx deprecation warning.
+- No post-deploy AI token/inference request or scanner assessment was performed because browser control was unavailable. Prior App Check token, cloud response and scanner results remain prior-session evidence only. On-device inference remains failed/unverified and real hybrid fallback remains unverified.
+- An unauthenticated GitHub page request returned 404 while authenticated Git remote fetch/push succeeded, consistent with the source repository still being private. The event rules require public repository access. Visibility was not changed because publishing source publicly requires owner confirmation.
+- No public video was recorded or published and no Devpost entry was submitted. The prepared English description, script, and checklist are local submission materials; event rules require a public YouTube video no longer than three minutes and submission fields by the deadline.
+
+**Final status: NOT READY for verified Hybrid AI submission.** The public web app and scanner deployment are available, and the cloud path/App Check had a real prior success, but exact Nano 4, local inference, hybrid fallback, post-deploy AI verification, public repository visibility, and video/submission completion are unresolved. No billing, payment method, Firebase settings, `main`, or backup tag was changed.

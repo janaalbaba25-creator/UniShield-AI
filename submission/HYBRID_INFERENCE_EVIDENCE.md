@@ -1,7 +1,7 @@
 # UniShield AI — Firebase AI Logic Hybrid Inference Evidence
 
 **Evidence cut-off:** 2026-11-30 (Asia/Hebron)
-**Source branch and commit:** `vercel-deployment` / `2a2da6ca4c5e3052afd2bd62328842764c5dd319`
+**Source branch and commit:** `vercel-deployment` / `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`
 **Production frontend:** https://unishield-ai-frontend-demo.vercel.app/
 **Production backend:** https://unishield-ai-backend-demo.vercel.app/
 
@@ -15,14 +15,14 @@
 | On-device-only inference | **Not verified; prior attempt failed** | Chrome 158 desktop reported Prompt API availability and model availability `downloadable`. The real `ONLY_ON_DEVICE` initialization/download did not complete: it timed out at 120 seconds while progress showed 53%. No local model response or `ON_DEVICE` source was received. |
 | Real `PREFER_ON_DEVICE` hybrid fallback | **Not verified** | Source uses Firebase `PREFER_ON_DEVICE` when the device API and cloud gate are available and accepts only Firebase's `inferenceSource`. Unit tests cover source labeling and explicit fallback behavior with mocked dependencies; they are not live hybrid evidence. No real request was observed switching from local to cloud. |
 | AI Analyst grounding | **Verified for one prior response** | A real cloud answer discussed observed HSTS/CSP findings from the selected example.com assessment and cited evidence (`not present`). Source validates returned evidence IDs against that scan. This is one assessment/response, not a general accuracy guarantee. |
-| Latest Production behavior | **Deployment and static asset checks verified; AI not re-run** | Production frontend and JS asset returned HTTP 200; backend `/health` returned HTTP 200. The updated source-aware diagnostic string was present in the bundle. No token exchange, model request, or scanner request was sent after this UI-only deployment. |
+| Latest Production behavior | **Deployment and static asset checks verified; AI not re-run** | Deployment `dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5` is Ready. Production frontend and JS asset returned HTTP 200; backend `/health` returned HTTP 200. The `PREFER_ON_DEVICE` diagnostic was present in the bundle. No token exchange, model request, or scanner request was sent after this deployment. |
 | Gemini Nano 4 identity | **Not verified; not claimed** | The application sees Chrome's Prompt API and Firebase's `ON_DEVICE` / `IN_CLOUD` source metadata, but the runtime evidence available here does not identify the exact local model version as Gemini Nano 4. |
 
 ## Implementation trace
 
 - `frontend/src/services/firebase.ts`: initializes the default Firebase app, configures the production reCAPTCHA Enterprise App Check provider from Vite configuration, obtains the SDK token, and gates cloud AI readiness on the configured/returned App Check state. Production does not use a debug provider.
 - `frontend/src/services/ai.ts`: sets `PREFER_ON_DEVICE` for the normal AI explanation path when local Prompt API and cloud readiness are available; selects strict `ONLY_ON_DEVICE` where cloud is not ready; and uses `ONLY_IN_CLOUD` for cloud-only tests and scan questions. It accepts only Firebase's returned `inferenceSource`, labels a verified cloud fallback as cloud fallback, and validates evidence IDs against actual scanner findings.
-- `frontend/src/components/AIDiagnostics.tsx`: displays browser/API/model status, initialization progress, App Check token status, selected mode and latest verified source. The explicit diagnostic buttons exercise strict `ONLY_ON_DEVICE`, `ONLY_IN_CLOUD`, and `PREFER_ON_DEVICE` paths. The new preferred-mode button is currently only in the local working tree; it is not part of the latest Production deployment until the pending commit is published.
+- `frontend/src/components/AIDiagnostics.tsx`: displays browser/API/model status, initialization progress, App Check token status, selected mode and latest verified source. The explicit diagnostic buttons exercise strict `ONLY_ON_DEVICE`, `ONLY_IN_CLOUD`, and `PREFER_ON_DEVICE` paths. The current production JavaScript bundle contains the new preferred-mode button; the actual hybrid model request was not re-tested after deployment.
 
 The hybrid path is not equivalent to the two individual path tests. `ONLY_IN_CLOUD` passing and `ONLY_ON_DEVICE` failing do not establish that `PREFER_ON_DEVICE` correctly fell back in a live session. The next conclusive test must use a real assessment, invoke the preferred path, receive a real response, and record Firebase's response source. If the result is `IN_CLOUD`, the UI must explicitly report cloud fallback. If no response or source is returned, the test is not passed.
 
@@ -46,4 +46,4 @@ The current local working tree reports 41/41 frontend tests passing, frontend Ty
 5. Confirm the model meets the event's exact Gemini Nano 4 requirement using evidence exposed by the supported runtime or official product documentation. If that cannot be established on Web, do not claim that requirement is met.
 6. Complete the Devpost submission, publish the repository publicly only after owner approval, and provide the required public YouTube demo link. These are submission actions, not completed technical tests.
 
-No billing was enabled, no payment method was requested, no Firebase/Vercel configuration was changed in this evidence update, and no scanner security control was changed.
+No billing was enabled, no payment method was requested, no Firebase/Vercel environment configuration was changed in this evidence update, and no scanner security control was changed. The GitHub repository page returned HTTP 404 to an unauthenticated read even though authenticated Git remote access succeeded; this is consistent with the repository remaining private. Do not claim it meets the public-repository submission requirement until public visibility is owner-authorized and verified.

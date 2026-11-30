@@ -1,8 +1,8 @@
 # Production Deployment Report
 
-**Updated:** 2026-11-30 00:48 Asia/Hebron
-**Status:** Frontend Production deployment verified; overall product is PARTIALLY READY.
-**Deployed source commit:** `50bda3d637a5d1903b2a5efb18c1edc3052fac6b`
+**Updated:** 2026-11-30 21:52 Asia/Hebron
+**Status:** Latest frontend Production deployment verified; overall product is PARTIALLY READY.
+**Deployed source commit:** `31bf5bf26900152e2bf9c9e378cfe45f733aabcb`
 
 ## Deployment
 
@@ -70,3 +70,12 @@ Frontend 38/38 tests, typecheck, and production build passed (1,594 modules); ba
 - Regression tests in this run: Frontend **38/38 passed**, TypeScript **passed**, production build **passed** (1,594 modules), backend **78 passed** with one existing Starlette/httpx deprecation warning. The scanner code and controls were untouched.
 - The prior real App Check token, real `ONLY_IN_CLOUD` response, and live scanner findings remain evidence from the earlier browser run. No AI inference or scan was repeated after this UI-only deployment; current App Check token issuance and Gemini response were not independently reverified after this deployment. On-device inference, Hybrid fallback, and Gemini Nano 4 remain unverified.
 - Three submission report files have local uncommitted updates to capture this run. No application code remains uncommitted; no additional commit was created for these report-only updates.
+
+## Hybrid diagnostic production deployment — 2026-11-30 21:52 Asia/Hebron
+
+- The reviewed update was committed as `31bf5bf26900152e2bf9c9e378cfe45f733aabcb` and pushed to `vercel-deployment` without force. The remote branch matches; `main` and the backup tag remain at the protected backup commit `6c48373384ddf7d95ffd362aabb66b5390b2f16f`.
+- Vercel deployment `dpl_AsLwREb6X9UY6VxZKYt9p4QcvJr5` was confirmed **READY** for Production on `https://unishield-ai-frontend-demo.vercel.app/`. No card, billing, or paid-plan prompt occurred; no environment variable was changed.
+- Frontend HTML **200**, production JavaScript **200**, backend `/health` **200**. The deployed JavaScript includes the new `PREFER_ON_DEVICE` diagnostic and contains no local API origin or private-key/provider-secret marker. Backend source was unchanged and not redeployed.
+- Tests after the code change: Frontend **41/41**, TypeScript **passed**, production build **passed** (1,594 modules); Backend **78/78**, one pre-existing Starlette/httpx deprecation warning.
+- The new diagnostic enables an actual preferred-mode check but no new Firebase AI, App Check, or scanner request was made after deployment. The earlier real cloud/App Check and scanner evidence remains historical. Local inference and live hybrid fallback remain unverified.
+- Unauthenticated GitHub page access returned 404 although authenticated Git operations succeeded, consistent with a private repository. The public repository requirement remains blocked pending owner authorization to change visibility. No Devpost entry or demo video was published.

@@ -59,7 +59,7 @@ Backend integration tests bind loopback HTTP/HTTPS fixtures and do not scan publ
 - Only one final response is assessed; headers/cookies may vary by route.
 - TLS is checked from the backend host; a failed or untrusted TLS connection is reported as such.
 - Results and reports are held only in the current UI session. There is no authentication, cross-session history, report API, or Firestore write path.
-- Firebase and AI state must be checked at runtime. Prior cloud and App Check success is documented in `submission/FIREBASE_AI_APP_CHECK_REPORT.md`; a build or unit test alone is not proof of live service access. The deployed build has the source-aware status label; the new explicit `PREFER_ON_DEVICE` diagnostic button is still local until the next verified deployment.
+- Firebase and AI state must be checked at runtime. Prior cloud and App Check success is documented in `submission/FIREBASE_AI_APP_CHECK_REPORT.md`; a build or unit test alone is not proof of live service access. The current Production bundle includes the explicit `PREFER_ON_DEVICE` diagnostic, but its real request path was not re-run after deployment.
 - Public scanning requires ownership/permission. No unauthorised external scans are used in local verification.
 
 ## Project guides
