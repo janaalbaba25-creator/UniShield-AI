@@ -1,4 +1,4 @@
-import { getGenerativeModel, InferenceMode, InferenceSource, SchemaType, type AI } from 'firebase/ai';
+import { getGenerativeModel, InferenceMode, InferenceSource, Schema, type AI, type HybridParams } from 'firebase/ai';
 import { getFirebaseAI, getFirebaseAICloudReadinessError, isFirebaseAICloudReady, markFirebaseInferenceVerified } from './firebase';
 import type { Scan } from '../types';
 
@@ -42,34 +42,42 @@ export type AnalystTestDependencies = {
 
 export const DEVICE_MODEL_INIT_TIMEOUT_MS = 120_000;
 
-const outputSchema = {
-  type: SchemaType.OBJECT,
+// Firebase's hybrid Web API has two different structured-output settings:
+// generationConfig.responseSchema for cloud and promptOptions.responseConstraint
+// for Chrome's on-device Prompt API. Keep one SDK Schema definition for both.
+const outputSchema = Schema.object({
   properties: {
-    summary: { type: SchemaType.STRING },
-    priorities: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    beginnerNote: { type: SchemaType.STRING },
-    evidenceIds: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+    summary: Schema.string(),
+    priorities: Schema.array({ items: Schema.string() }),
+    beginnerNote: Schema.string(),
+    evidenceIds: Schema.array({ items: Schema.string() }),
   },
-  required: ['summary', 'priorities', 'beginnerNote', 'evidenceIds'],
-};
+});
 
-const dependencies: AnalystTestDependencies = {
-  // Firebase AI Logic can be initialized for local-only inference without an
-  // App Check token. Cloud calls are separately guarded below.
-  getAI: () => getFirebaseAI(false),
-  getModel: (ai, mode) => getGenerativeModel(ai, {
+export function createAnalystModelParams(mode: HybridParams['mode']): HybridParams {
+  return {
     mode,
     inCloudParams: {
       model: 'gemini-3.5-flash-lite',
       generationConfig: { responseMimeType: 'application/json', responseSchema: outputSchema },
     },
     onDeviceParams: {
+      // The Prompt API otherwise returns unconstrained text; parseAnswer below
+      // intentionally requires the complete schema and validates evidence IDs.
+      promptOptions: { responseConstraint: outputSchema },
       createOptions: {
         expectedInputs: [{ type: 'text', languages: ['en'] }],
         expectedOutputs: [{ type: 'text', languages: ['en'] }],
       },
     },
-  }) as unknown as ModelLike,
+  };
+}
+
+const dependencies: AnalystTestDependencies = {
+  // Firebase AI Logic can be initialized for local-only inference without an
+  // App Check token. Cloud calls are separately guarded below.
+  getAI: () => getFirebaseAI(false),
+  getModel: (ai, mode) => getGenerativeModel(ai, createAnalystModelParams(mode)) as unknown as ModelLike,
   hasDeviceAPI: () => getBrowserCompatibility().browserCompatible
     && typeof window !== 'undefined' && 'LanguageModel' in window,
   isCloudInferenceReady: isFirebaseAICloudReady,

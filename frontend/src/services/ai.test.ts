@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InferenceMode, type AI } from 'firebase/ai';
-import { answerScanQuestion, describeInferenceSource, explainScan, testInferencePath, type AnalystTestDependencies } from './ai';
+import { answerScanQuestion, createAnalystModelParams, describeInferenceSource, explainScan, testInferencePath, type AnalystTestDependencies } from './ai';
 import type { Scan } from '../types';
 
 const scan: Scan = {
@@ -27,6 +27,17 @@ function deps(options: { supported?: boolean; appCheckReady?: boolean; cloudRead
 }
 
 describe('Firebase AI Logic hybrid analyst', () => {
+  it('applies the shared strict response schema to both cloud and Prompt API inference', () => {
+    const params = createAnalystModelParams(InferenceMode.PREFER_ON_DEVICE);
+    const cloudSchema = params.inCloudParams?.generationConfig?.responseSchema;
+    const deviceSchema = params.onDeviceParams?.promptOptions?.responseConstraint;
+
+    expect(params.inCloudParams?.generationConfig?.responseMimeType).toBe('application/json');
+    expect(cloudSchema).toBeDefined();
+    expect(deviceSchema).toBe(cloudSchema);
+    expect(params.onDeviceParams?.createOptions?.expectedOutputs).toEqual([{ type: 'text', languages: ['en'] }]);
+  });
+
   it('labels the source from verified execution metadata, including local-only mode', () => {
     expect(describeInferenceSource({ source: 'ON_DEVICE', mode: 'ON_DEVICE_ONLY' })).toBe('On-device (Firebase confirmed)');
     expect(describeInferenceSource({ source: 'IN_CLOUD', mode: 'CLOUD_ONLY' })).toBe('Cloud (Firebase confirmed)');
@@ -112,12 +123,24 @@ describe('Firebase AI Logic hybrid analyst', () => {
     expect(result).toMatchObject({ source: 'ON_DEVICE', mode: 'ON_DEVICE_ONLY', answer });
   });
 
+  it('parses a schema-valid local response without changing its Firebase-confirmed source', async () => {
+    const d = deps({ source: 'on_device', text: JSON.stringify(answer) });
+    const result = await testInferencePath(scan, 'ON_DEVICE', undefined, d.runtime);
+    expect(result).toMatchObject({ source: 'ON_DEVICE', mode: 'ON_DEVICE_ONLY', answer });
+  });
+
   it('runs the cloud diagnostic in ONLY_IN_CLOUD mode and verifies the response source', async () => {
     const d = deps({ source: 'in_cloud' });
     const result = await testInferencePath(scan, 'IN_CLOUD', undefined, d.runtime);
 
     expect(d.getModel).toHaveBeenCalledWith(ai, InferenceMode.ONLY_IN_CLOUD);
     expect(d.initializeDeviceModel).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ source: 'IN_CLOUD', mode: 'CLOUD_ONLY', answer });
+  });
+
+  it('parses a schema-valid cloud response and preserves IN_CLOUD metadata', async () => {
+    const d = deps({ source: 'in_cloud', text: JSON.stringify(answer) });
+    const result = await testInferencePath(scan, 'IN_CLOUD', undefined, d.runtime);
     expect(result).toMatchObject({ source: 'IN_CLOUD', mode: 'CLOUD_ONLY', answer });
   });
 
@@ -140,6 +163,12 @@ describe('Firebase AI Logic hybrid analyst', () => {
       mode: 'HYBRID',
       fallbackReason: 'Firebase AI Logic confirmed that this response used its cloud fallback.',
     });
+  });
+
+  it('does not accept malformed output from the local path as a successful inference or relabel its source', async () => {
+    const d = deps({ source: 'on_device', text: 'plain unconstrained output' });
+    await expect(testInferencePath(scan, 'ON_DEVICE', undefined, d.runtime)).rejects.toThrow('invalid structured AI response');
+    expect(d.generateContent).toHaveBeenCalledOnce();
   });
 
   it('blocks the hybrid diagnostic when the cloud fallback gate is not ready', async () => {
